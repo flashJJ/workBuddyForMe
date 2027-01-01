@@ -3,19 +3,25 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * v1.1 M5（docs/plan/archive/v1/v1.1/02 §6 覆盖率分级门禁）：
- * web 不设全局门槛（整体水位 56%），仅对三个关键域卡 60% statements/lines。
- * 设门槛时实测水位：lib/server 64% / features/voice 67% / features/chat 80%。
- * 其余包与其余目录只出报告不阻断。
+ * 早期仅对三个关键域卡 60% statements/lines（设门槛时实测：lib/server 64% /
+ * features/voice 67% / features/chat 80%），其余目录只出报告不阻断。
  *
  * v7.70 ENG-04：把 src/app/api/**（344 个路由 + fixtures）纳入阈值——2027-01-02 实测
- * statements/lines 57.26%、branches 69.52%（整体水位 70.42%/81.70%）；阈值取 55/55/65，
- * 由 check:coverage-ratchet 防止下调。
+ * statements/lines 57.26%、branches 69.52%；阈值取 55/55/65。
+ *
+ * 2027-01-02 ENG-04 收尾：补 web 全局阈值 statements/lines 70、branches 80、functions 70。
+ * 全量二次实测水位 statements/lines 70.44–70.45%、branches 81.64–81.71%、functions 72.74–72.76%
+ * （733 文件 / 3585 例，含新增 API 级集成 30 例）。全部阈值由 check:coverage-ratchet 对照基线防止下调。
  */
 const coverage = {
   provider: 'v8' as const,
   include: ['src/**/*.{ts,tsx}'],
   exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.d.ts'],
   thresholds: {
+    statements: 70,
+    lines: 70,
+    branches: 80,
+    functions: 70,
     '**/src/lib/server/**': { statements: 60, lines: 60 },
     '**/src/features/chat/**': { statements: 60, lines: 60 },
     '**/src/features/voice/**': { statements: 60, lines: 60 },

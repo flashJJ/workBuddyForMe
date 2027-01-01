@@ -90,8 +90,8 @@
 
 | 层 | 选型 |
 |---|---|
-| 运行时 | Node.js 24（`.nvmrc`；root engines ≥ 22.13）· pnpm 11.24 · Turborepo |
-| Web | Next.js 15.5.28（App Router + Route Handlers）· React 19.3.1 · TypeScript 5.9（strict）· Tailwind CSS 3.4 · Radix UI |
+| 运行时 | Node.js 24（`.nvmrc`；root engines ≥ 22.13）· pnpm 11.24 · Turborepo 2.5 |
+| Web | Next.js 15.5.29（App Router + Route Handlers）· React 19.3.1 · TypeScript 5.9（strict）· Tailwind CSS 3.4 · Radix UI |
 | 桌面 | Electron 45.0.0 · electron-builder 26.18.0 · electron-updater 6.8.11 · `@nut-tree-fork/nut-js` 4.2.6 |
 | 数据 | better-sqlite3 · sqlite-vec（vec0）· SQLite WAL · 本地文件存储 |
 | AI / 语音 | OpenAI-compatible · Ollama · sherpa-onnx-node |
@@ -206,7 +206,7 @@ pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir →
 
 v7.70.3 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通过（私有检出与公开副本模拟）；`pnpm test:scripts` 243/243 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；Electron 打包态真机 E2E 22/22；Web E2E 冒烟子集（本地 CI 模式）43 例全过（43 passed，2.4m，0 flaky）；nightly 全量首跑 198 例（189 expected / 3 unexpected / 6 skipped / 0 flaky，30.0 分钟）；3 个失败修复后重新 dispatch nightly（run 53202013409）：**195 expected / 0 unexpected / 0 flaky / 3 skipped（视觉巡检按设计跳过）/ 0 重试，全量 41.6 分钟，acceptance / mutation / web-e2e 三 job 全 success**；本地 CI 模式三 spec 复跑 13/13；知识库深链回归测试 3/3；v7.70.3 已发布（Release 6 件资产、latest=v7.70.3），`release:reconcile --expect published --assets full --strict` 全量对账 PASS。详见 [v7.70.3 发行说明](docs/roadmap/v7.70.3-release-notes.md)。
 
-质量门禁现状（2027-01-02 更新）：`pnpm lint` 10 个 workspace 包 ESLint warning 预算已全部归零（web 67→0：清零 44 条 `no-explicit-any` 与 23 条 `react-hooks/exhaustive-deps`），任何新增 warning 即阻断 lint；API 级集成测试 20→30 例（备份导出→预检→恢复全链路、审批收件箱/工具权限、知识库-项目-会话级联）；可靠性域变异测试实测 68.7% 并建立 `check:mutation-ratchet` 基线（nightly 阻断回归）；`pnpm check` 全链通过。
+质量门禁现状（2027-01-02 更新）：`pnpm lint` 10 个 workspace 包 ESLint warning 预算已全部归零（web 67→0：清零 44 条 `no-explicit-any` 与 23 条 `react-hooks/exhaustive-deps`），任何新增 warning 即阻断 lint；API 级集成测试 20→30 例（备份导出→预检→恢复全链路、审批收件箱/工具权限、知识库-项目-会话级联）；可靠性域变异测试实测 68.7% 并建立 `check:mutation-ratchet` 基线（nightly 阻断回归）；web 全量覆盖率补齐全局阈值（statements/lines 70、branches 80、functions 70；实测约 70.4%/81.6%/72.8%）；README 技术栈版本纳入 `check:docs-facts` 与 package.json 对齐校验；`pnpm check` 全链通过。
 
 ## 数据与隐私
 

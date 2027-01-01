@@ -9,6 +9,9 @@
  * 4) 所有 .github/workflows/*.yml 文件名与 job 名均在 docs/development.md 登记；
  * 5) README「测试与质量」中的 pnpm 命令均存在于 package.json scripts；verify:local 说明与脚本链一致；
  * 6) 支持矩阵章节存在（Node 22 未在 CI 实测、macOS 未在 CI 验证）。
+ * 7) README「技术栈」版本与 package.json 对齐：root（Node/pnpm/Turborepo）、
+ *    web（Next.js/React/TypeScript/Tailwind CSS）、desktop（Electron/electron-builder/
+ *    electron-updater/@nut-tree-fork/nut-js）；公开副本同样校验（README 属公开资料）。
  *
  * 公开副本（GitHub 重放只保留 docs/roadmap，无 docs/development.md）只校验 README 事实
  * （版本/发行说明/证据/Node/测试命令）；依赖 docs/development.md 的 3)~6) 跳过并注明。
@@ -47,10 +50,74 @@ export function extractReadmeTestCommands(markdown) {
   return [...block.matchAll(/^\s*pnpm\s+([A-Za-z0-9:_-]+)/gm)].map((match) => match[1]);
 }
 
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const versionCore = (spec) =>
+  String(spec ?? '')
+    .trim()
+    .replace(/^[\^~>=<\s]+/, '')
+    .replace(/\(.*$/, '');
+const versionMajorMinor = (spec) => {
+  const match = /^(\d+)\.(\d+)/.exec(versionCore(spec));
+  return match ? `${match[1]}.${match[2]}` : '';
+};
+
+function stackHasVersion(stack, name, version) {
+  if (!version) return false;
+  const escaped = escapeRegExp(name);
+  const pattern = new RegExp(
+    '(?:`' + escaped + '`|' + escaped + ')\\s+' + escapeRegExp(version) + '(?![0-9.])',
+  );
+  return pattern.test(stack);
+}
+
+/** 提取 README「技术栈」章节正文（到下一个二级标题或文末） */
+export function extractReadmeTechStack(markdown) {
+  const section = markdown.split(/^## 技术栈\s*$/m)[1];
+  if (!section) return '';
+  return section.split(/^## /m)[0] ?? '';
+}
+
+/** v7.70 ENG-08：README 技术栈版本与 package.json 对齐（root / web / desktop） */
+export function techStackVersionErrors({ readme, pkg, webPkg, desktopPkg, nvmrc }) {
+  const stack = extractReadmeTechStack(readme);
+  if (!stack) return ['README 缺少「技术栈」章节'];
+  const errors = [];
+  const pmVersion = String(pkg?.packageManager ?? '').replace(/^[^@]*@/, '');
+  const checks = [
+    ['Node.js', String(nvmrc ?? '').trim()],
+    ['pnpm', versionMajorMinor(pmVersion)],
+    ['Turborepo', versionMajorMinor(pkg?.devDependencies?.turbo)],
+    ['Next.js', versionCore(webPkg?.dependencies?.next)],
+    ['React', versionCore(webPkg?.dependencies?.react)],
+    ['TypeScript', versionMajorMinor(webPkg?.devDependencies?.typescript ?? pkg?.devDependencies?.typescript)],
+    ['Tailwind CSS', versionMajorMinor(webPkg?.devDependencies?.tailwindcss ?? pkg?.devDependencies?.tailwindcss)],
+    ['Electron', versionCore(desktopPkg?.devDependencies?.electron ?? desktopPkg?.dependencies?.electron)],
+    ['electron-builder', versionCore(desktopPkg?.devDependencies?.['electron-builder'] ?? desktopPkg?.dependencies?.['electron-builder'])],
+    ['electron-updater', versionCore(desktopPkg?.dependencies?.['electron-updater'] ?? desktopPkg?.devDependencies?.['electron-updater'])],
+    ['@nut-tree-fork/nut-js', versionCore(desktopPkg?.dependencies?.['@nut-tree-fork/nut-js'] ?? desktopPkg?.devDependencies?.['@nut-tree-fork/nut-js'])],
+  ];
+  for (const [label, expected] of checks) {
+    if (!expected) {
+      errors.push(`无法从 package.json 读取技术栈版本：${label}`);
+      continue;
+    }
+    if (!stackHasVersion(stack, label, expected)) {
+      errors.push(`README 技术栈 ${label} 版本未对齐 package.json（应写 ${expected}）`);
+    }
+  }
+  const minNode = /(?:>=|≥)\s*([0-9][0-9.]*)/.exec(pkg?.engines?.node ?? '')?.[1];
+  if (minNode && !stack.includes(`≥ ${minNode}`)) {
+    errors.push(`README 技术栈未写明 engines 声明的 Node 下限（≥ ${minNode}）`);
+  }
+  return errors;
+}
+
 export function findDocsFactsErrors({
   readme,
   development,
   pkg,
+  webPkg,
+  desktopPkg,
   nvmrc,
   workflows,
   releaseNotesExists,
@@ -81,6 +148,12 @@ export function findDocsFactsErrors({
   }
   if (minNode && !readme.includes(`≥ ${minNode}`)) {
     errors.push(`README 未写明 engines 声明的 Node 下限（≥ ${minNode}）`);
+  }
+  // 2.1) README 技术栈版本与 package.json 对齐（ENG-08）
+  if (webPkg && desktopPkg) {
+    errors.push(...techStackVersionErrors({ readme, pkg, webPkg, desktopPkg, nvmrc }));
+  } else {
+    errors.push('docs-facts 缺少 web/desktop package.json（无法校验 README 技术栈版本）');
   }
   if (!publicMirror && (!development.includes('.nvmrc') || !development.includes(`Node ${nodeMajor}`))) {
     errors.push(`docs/development.md 未同步 .nvmrc 的 Node 版本（Node ${nodeMajor}）`);
@@ -162,6 +235,8 @@ function selfTest() {
   const pkg = {
     version: '7.70.0',
     engines: { node: '>=22.13' },
+    packageManager: 'pnpm@11.24.0',
+    devDependencies: { turbo: '^2.5.0', typescript: '^5.9.0' },
     scripts: {
       check: 'x',
       'test:unit': 'x',
@@ -170,6 +245,14 @@ function selfTest() {
     },
   };
   const nvmrc = '24\n';
+  const webPkg = {
+    dependencies: { next: '^15.5.29', react: '^19.3.1' },
+    devDependencies: { typescript: '^5.9.0', tailwindcss: '^3.4.13' },
+  };
+  const desktopPkg = {
+    dependencies: { 'electron-updater': '^6.8.11', '@nut-tree-fork/nut-js': '4.2.6' },
+    devDependencies: { electron: '45.0.0', 'electron-builder': '^26.18.0' },
+  };
   const workflows = {
     'ci.yml': 'name: CI\njobs:\n  build:\n    runs-on: ubuntu-latest\n',
     'release.yml': 'name: Release\njobs:\n  preflight:\n    runs-on: ubuntu-latest\n  windows:\n    runs-on: windows-latest\n',
@@ -179,6 +262,10 @@ function selfTest() {
     '详见 [v7.70.0 发行说明](docs/roadmap/v7.70.0-release-notes.md)。',
     'Node.js 24（`.nvmrc`；root `engines` 要求 ≥ 22.13）。',
     'v7.70.0 验证证据（2027-01-01）：pnpm check 通过。',
+    '## 技术栈',
+    '| 运行时 | Node.js 24（`.nvmrc`；root `engines` ≥ 22.13）· pnpm 11.24 · Turborepo 2.5 |',
+    '| Web | Next.js 15.5.29 · React 19.3.1 · TypeScript 5.9 · Tailwind CSS 3.4 |',
+    '| 桌面 | Electron 45.0.0 · electron-builder 26.18.0 · electron-updater 6.8.11 · `@nut-tree-fork/nut-js` 4.2.6 |',
     '## 测试与质量',
     '```powershell',
     'pnpm check                # 全量门禁',
@@ -196,7 +283,7 @@ function selfTest() {
     '| macOS | 未在 CI 验证 | Web 仅 Node 可运行场景 |',
     '1. `pnpm verify:local`（等价于 `pnpm check` + `pnpm test:unit` + `pnpm build:web`）。',
   ].join('\n');
-  const base = { readme, development, pkg, nvmrc, workflows, releaseNotesExists: true };
+  const base = { readme, development, pkg, webPkg, desktopPkg, nvmrc, workflows, releaseNotesExists: true };
   check(findDocsFactsErrors(base).length === 0, `正常样例应通过，实际：${JSON.stringify(findDocsFactsErrors(base))}`);
 
   check(
@@ -210,8 +297,29 @@ function selfTest() {
     '应检出 README 证据过期',
   );
   check(
-    findDocsFactsErrors({ ...base, readme: readme.replace('Node.js 24', 'Node.js 20') }).some((e) => e.includes('.nvmrc')),
+    findDocsFactsErrors({ ...base, readme: readme.replaceAll('Node.js 24', 'Node.js 20') }).some((e) => e.includes('.nvmrc')),
     '应检出 README Node 版本漂移',
+  );
+  check(
+    findDocsFactsErrors({
+      ...base,
+      readme: readme.replace('Next.js 15.5.29', 'Next.js 15.5.28'),
+    }).some((e) => e.includes('Next.js') && e.includes('技术栈')),
+    '应检出 README 技术栈 Next.js 版本漂移',
+  );
+  check(
+    findDocsFactsErrors({
+      ...base,
+      readme: readme.replace('Electron 45.0.0', 'Electron 44.0.0'),
+    }).some((e) => e.includes('Electron') && e.includes('技术栈')),
+    '应检出 README 技术栈 Electron 版本漂移',
+  );
+  check(
+    findDocsFactsErrors({
+      ...base,
+      readme: readme.replace(/## 技术栈[\s\S]*?(?=## 测试与质量)/, ''),
+    }).some((e) => e.includes('技术栈')),
+    '应检出 README 缺少技术栈章节',
   );
   check(
     findDocsFactsErrors({
@@ -263,7 +371,14 @@ function selfTest() {
     ),
     '公开副本仍应检出 README 命令不存在',
   );
-  console.log('docs-facts 自测通过（版本/Node/远端事实/workflow job/命令存在性/支持矩阵/公开副本降级）');
+  check(
+    findDocsFactsErrors({
+      ...publicBase,
+      readme: readme.replace('React 19.3.1', 'React 19.2.0'),
+    }).some((e) => e.includes('React') && e.includes('技术栈')),
+    '公开副本仍应检出 README 技术栈版本漂移',
+  );
+  console.log('docs-facts 自测通过（版本/Node/技术栈版本/远端事实/workflow job/命令存在性/支持矩阵/公开副本降级）');
 }
 
 function main() {
@@ -277,6 +392,8 @@ function main() {
   const development =
     !publicMirror || fs.existsSync(developmentPath) ? fs.readFileSync(developmentPath, 'utf8') : '';
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const webPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'web', 'package.json'), 'utf8'));
+  const desktopPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'desktop', 'package.json'), 'utf8'));
   const nvmrc = fs.readFileSync(path.join(ROOT, '.nvmrc'), 'utf8');
   const workflowsDir = path.join(ROOT, '.github', 'workflows');
   const workflows = {};
@@ -288,6 +405,8 @@ function main() {
     readme,
     development,
     pkg,
+    webPkg,
+    desktopPkg,
     nvmrc,
     workflows,
     releaseNotesExists,
@@ -305,7 +424,7 @@ function main() {
     : `远端分工事实 / ${Object.keys(workflows).length} 个 workflow、${jobCount} 个 job 已登记 / 支持矩阵已声明`;
   console.log(
     `docs-facts check: PASS（README v${pkg.version} / Node ${String(nvmrc).trim()} / ` +
-      `README 测试命令均存在 / ${scope}）`,
+      `README 测试命令均存在 / 技术栈版本已对齐 package.json / ${scope}）`,
   );
 }
 

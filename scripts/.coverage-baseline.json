@@ -1,11 +1,15 @@
 {
   "version": 1,
-  "note": "v7.70 ENG-04：覆盖率阈值基线（只升不降）。thresholds 为各 vitest 配置中必须维持的最低阈值；check:coverage-ratchet 校验配置阈值不得低于本表、test:unit 必须带 --coverage、配置新增阈值必须登记基线、基线/配置不得陈旧。2027-01-02 实测水位：web 整体 statements/lines 70.42%、branches 81.70%、functions 72.68%，其中 src/app/api/**（352 文件）57.26%/69.52%/27.75%；desktop（src/**/*.ts，142 文件/825 例）82.77%/84.14%/86.58%；shared（143 文件/1053 例）97.12%/84.88%/91.03%；motion（4 文件/15 例）99.83%/88.88%/89.65%；core/config/database/ai/voice 阈值沿用既有 70%（tool-result-compact 95%）。提高阈值须同步上调本表；禁止下调。",
+  "note": "v7.70 ENG-04：覆盖率阈值基线（只升不降）。thresholds 为各 vitest 配置中必须维持的最低阈值；check:coverage-ratchet 校验配置阈值不得低于本表、test:unit 必须带 --coverage、配置新增阈值必须登记基线、基线/配置不得陈旧。2027-01-02 全量二次实测水位：web 整体 statements/lines 70.44–70.45%、branches 81.64–81.71%、functions 72.74–72.76%（733 文件/3585 例，含 API 级集成 30 例），已设全局阈值 statements/lines 70、branches 80、functions 70；其中 src/app/api/**（352 文件）57.26%/69.52%/27.75%（纳入阈值前实测）；desktop（src/**/*.ts，142 文件/825 例）82.77%/84.14%/86.58%；shared（143 文件/1053 例）97.12%/84.88%/91.03%；motion（4 文件/15 例）99.83%/88.88%/89.65%；core/config/database/ai/voice 阈值沿用既有 70%（tool-result-compact 95%）。提高阈值须同步上调本表；禁止下调。",
   "packages": {
     "@wbfm/web": {
       "config": "apps/web/vitest.config.ts",
       "packageJson": "apps/web/package.json",
       "thresholds": {
+        "statements": 70,
+        "lines": 70,
+        "branches": 80,
+        "functions": 70,
         "**/src/lib/server/**": { "statements": 60, "lines": 60 },
         "**/src/features/chat/**": { "statements": 60, "lines": 60 },
         "**/src/features/voice/**": { "statements": 60, "lines": 60 },
