@@ -13,6 +13,9 @@ import type { WindowAnchorObservation } from '../pet-sit/window-anchor/contracts
 import type { DipRect, MonitorGeometry } from '../pet-sit/window-anchor-types';
 import type { PetRoamingSignalSource } from './roaming/pet-roaming-signals';
 import type { TargetHighlightOverlay } from './overlay/target-highlight-overlay';
+import type { RoamSnapshot } from './motion/pet-roaming';
+import type { PetContentInsets } from './motion/bounds/pet-content-insets';
+import type { PetSitWindow } from '../pet-sit/pet-sit-controller';
 
 export interface PetWebContentsLike {
   on(channel: string, cb: (...args: unknown[]) => void): unknown;
@@ -104,4 +107,21 @@ export interface PetManagerDeps {
   onLocalStop?: (reason: string) => void;
   /** v7.12：桌宠第一人称征询通过后打开小剧场（由 index 注入 StageManager） */
   openStage?: (target?: import('../tray/app-tray').TrayStageTarget) => void;
+}
+
+/** ARC-07 阶段 1：PetManager 注入给 PetRoamingFacade 的宿主回调（窗口/游标/尺寸/本地停止与 approach 判定）。 */
+export interface PetRoamingFacadeHost {
+  deps: PetManagerDeps;
+  getWindow(): PetWindowLike | null;
+  getWindowGeneration(): number;
+  isOpen(): boolean;
+  getCursor(): CursorPoint;
+  persist(win: PetDragWindow | PetSitWindow): void;
+  forceInteractive(): void;
+  getFixedSize(): { width: number; height: number };
+  getContentInsets(): PetContentInsets | null;
+  onRoamStateChange(snapshot: RoamSnapshot): void;
+  cancelDirectiveForRoam(): void;
+  canStartRoam(): boolean;
+  isApproachMovementActive(): boolean;
 }

@@ -20,8 +20,8 @@
     },
     {
       "path": "apps/desktop/src/main/pet/pet-manager.ts",
-      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.35 M3 按决策门分阶段：先抽 PetAnchorPauseGuard（1099→1031），其余受跨文件私有状态（约 30 个私有字段被 70+ 方法共享）阻塞，v7.36 起按 RoamingFacade→窗口生命周期→approach/directive 分三阶段拆到 ≤300；本版冻结增长并到期复核",
-      "maxLines": 1031,
+      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.35 M3 先抽 PetAnchorPauseGuard（1099→1031）；ARC-07 阶段 1 抽出 PetRoamingFacade（拖拽/抛掷/坐立/转场/漫游/锚点，1031→859），阶段 2 窗口生命周期、阶段 3 approach/directive 继续拆到 ≤300；本版冻结增长并到期复核",
+      "maxLines": 859,
       "reviewBy": "v7.73"
     }
   ]

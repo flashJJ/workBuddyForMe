@@ -56,5 +56,5 @@ export function makeSignals(initial: PetRoamingSignalSnapshot = UNPAUSED) {
 }
 
 export function sitOf(manager: PetManager): PetSitController {
-  return (manager as unknown as { sit: PetSitController }).sit;
+  return (manager as unknown as { roaming: { sit: PetSitController } }).roaming.sit;
 }

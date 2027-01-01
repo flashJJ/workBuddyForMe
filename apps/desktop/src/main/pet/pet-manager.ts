@@ -1,6 +1,7 @@
 /**
  * 桌宠窗管理器：单窗生命周期、原位换窗与关窗语义。
- * 拖拽/抛掷/坐立、悬停轮询、菜单、IPC 均已外迁；本类负责状态与编排。
+ * 拖拽/抛掷/坐立/漫游/锚点已外迁至 PetRoamingFacade（ARC-07 阶段 1）；
+ * 悬停轮询、菜单、IPC、表演指令与 approach 仍由本类编排。
  */
 import { screen } from 'electron';
 import {
@@ -28,9 +29,6 @@ import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
 import { readPetSpatialContext } from './spatial/context';
 import { ExternalAttentionRelay } from './spatial/external-target';
-import { PetDragController } from './pet-drag-controller';
-import { PetThrowController } from './pet-throw-controller';
-import { PetSitController } from '../pet-sit/pet-sit-controller';
 import { PetHoverPoller } from './pet-hover-poller';
 import { PetCompanionSettingsStore, showDefaultPetContextMenu } from './pet-menu';
 import { registerPetIpc, type IpcMainLike } from './pet-ipc';
@@ -46,21 +44,12 @@ import { markPetFirstRunClosedByUser } from './presence';
 import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
 import { PetDirectiveRelay } from './directive/pet-directive';
-import { createPetMotionControllers } from './motion/pet-motion';
-import { ROAM_TURN_DELAY_MS, type RoamSnapshot, type RoamStartOptions, type PetRoamingController } from './motion/pet-roaming';
+import type { RoamSnapshot, RoamStartOptions } from './motion/pet-roaming';
 import { PetContentRectTracker } from './lifecycle/pet-content-rect';
-import {
-  ROAMING_PRODUCT_DWELL_MS, ROAMING_PRODUCT_MAX_TURNS,
-  ROAMING_PRODUCT_SPAN_DIP, ROAMING_PRODUCT_SPEED_DIP_PER_S,
-} from './motion/pet-roaming-path';
-import type {
-  MotionStopReason, PetMotionArbiterSnapshot, PetMotionWindow, PetWindowMotionArbiter,
-} from './motion/pet-window-motion-arbiter';
-import { PetRoamingMotionEmitter } from './motion/pet-roaming-motion-emitter';
-import { PetRoamingSupervisor } from './roaming/pet-roaming-supervisor';
-import {
-  createPetRoamingSignalSource, type PetRoamingExternalSignal, type PetRoamingSignalSource,
-} from './roaming/pet-roaming-signals';
+import type { MotionStopReason, PetMotionArbiterSnapshot } from './motion/pet-window-motion-arbiter';
+import { PetRoamingFacade } from './roaming/pet-roaming-facade';
+import type { PetRoamingSupervisorSnapshot } from './roaming/pet-roaming-contracts';
+import type { PetRoamingExternalSignal } from './roaming/pet-roaming-signals';
 import { readWorkArea } from '../pet-sit/display-info';
 import { ApproachCoordinator } from './approach/approach-coordinator';
 import { windowPosition } from './approach/approach-context';
@@ -73,14 +62,7 @@ import {
 } from './approach/external-signals';
 import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
-  PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
-  PET_WINDOW_ANCHOR_STATE_CHANNEL, type PetWindowAnchorStateEvent,
-} from '@wbfm/shared/pet';
-import { WindowAnchorStateEmitter } from './anchor/window-anchor-state-emitter';
-import { PetAnchorPauseGuard } from './anchor/anchor-pause-guard';
-import {
-  anchorReasonForMotionStop, broadcastPetOpen, focusMainWindow,
-  logPetRendererGone, persistPetBounds, rememberPetModel,
+  broadcastPetOpen, focusMainWindow, logPetRendererGone, persistPetBounds, rememberPetModel,
 } from './lifecycle/pet-lifecycle-helpers';
 
 export class PetManager {
@@ -98,21 +80,9 @@ export class PetManager {
   /** 真机修复：可见 VRM 内容框（归一化，相对窗口视口）；漫游边缘按可见身体判定 */
   private readonly contentRect = new PetContentRectTracker();
   private readonly hoverPoller: PetHoverPoller;
-  private readonly drag: PetDragController;
-  private readonly thrower: PetThrowController;
-  private readonly sit: PetSitController;
-  private readonly roam: PetRoamingController;
-  private readonly transition: import('../pet-sit/window-anchor').WindowEdgeTransitionDriver;
-  private readonly arbiter: PetWindowMotionArbiter;
-  private readonly roamMotion: PetRoamingMotionEmitter;
-  private readonly anchorState: WindowAnchorStateEmitter;
-  /** v7.8 Task 6：底部漫步配置（默认关闭）、暂停矩阵与恢复宽限主管 */
-  private readonly roamSupervisor: PetRoamingSupervisor;
-  /** v7.9 Task 5：与漫游主管共享同一暂停信号源，不复制第二套检测 */
-  private readonly roamSignals: PetRoamingSignalSource;
-  /** v7.11 Task 5 / v7.35 M3：锚点暂停守卫（暂停矩阵判定 + 信号订阅/powerMonitor 生命周期） */
-  private anchorPause: PetAnchorPauseGuard | null = null;
-  /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
+  /** ARC-07 阶段 1：移动/漫游/锚点门面（拖拽/抛掷/坐立/转场/漫游控制器、主管、暂停信号与锚点暂停守卫） */
+  private readonly roaming: PetRoamingFacade;
+  /** v7.9 Task 5：接近会话（真实移动走门面的 roam/arbiter；仅持有状态与生命周期） */
   private approach: ApproachCoordinator | null = null;
   /** v7.9 Task 6：全屏桌面目标框旁路（只消费事件，不改 coordinator/渲染层载荷） */
   private readonly approachOverlay: ApproachOverlayBridge;
@@ -175,55 +145,6 @@ export class PetManager {
       onForceInteractive: () => this.controller?.force(false),
     });
     this.modelSwitch = new PetModelSwitcher(deps);
-    this.roamMotion = new PetRoamingMotionEmitter({
-      send: (event) => this.sendRoamMotionEvent(event),
-      now: deps.now,
-    });
-    this.anchorState = new WindowAnchorStateEmitter({
-      send: (event) => this.sendWindowAnchorState(event),
-      now: deps.now,
-    });
-    const motion = createPetMotionControllers({
-      deps,
-      getCursor: () => this.readCursor(),
-      persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
-      forceInteractive: () => this.controller?.force(false),
-      getFixedSize: () => this.runtime.windowSize(),
-      getContentInsets: () => this.contentRect.insets(this.runtime.windowSize()),
-      roamTurnDelayMs: ROAM_TURN_DELAY_MS,
-      onAnchorStateChange: (snapshot) => {
-        this.anchorState.emitSnapshot(snapshot);
-        this.anchorPause?.syncWatch(snapshot.status);
-      },
-      shouldPauseAnchor: () => this.anchorPause?.readPaused() ?? true,
-      onTransitionState: (event) => {
-        this.anchorState.emitTransition(event);
-      },
-      fadeWindow: (win, opacity) => {
-        try { (win as unknown as { setOpacity?: (value: number) => void }).setOpacity?.(opacity); } catch { /* 忽略淡出失败 */ }
-      },
-      onRoamStep: () => this.emitRoamMotion('walk'),
-      onRoamTurn: () => this.emitRoamMotion('turn'),
-      onRoamStateChange: (snapshot) => {
-        this.approach?.handleRoamState(snapshot);
-        if (snapshot.state === 'paused') this.emitRoamMotion('stop', snapshot, true);
-        else if (snapshot.state === 'moving' || snapshot.state === 'dwelling' || snapshot.state === 'returning') {
-          this.emitRoamMotion(snapshot.state === 'moving' ? 'start' : snapshot.state === 'returning' ? 'turn' : 'walk', snapshot);
-        } else if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
-          this.emitRoamMotion(snapshot.state === 'idle' ? 'idle' : 'stop', snapshot);
-        }
-        // 被拖拽/抛掷/菜单等抢占停止后通知主管重新排队（避免只走一轮）；moving/dwelling 不触发
-        if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
-          queueMicrotask(() => this.roamSupervisor.sync('roam-state'));
-        }
-      },
-    });
-    this.drag = motion.drag;
-    this.thrower = motion.thrower;
-    this.sit = motion.sit;
-    this.roam = motion.roam;
-    this.transition = motion.transition;
-    this.arbiter = motion.arbiter;
     this.runtime = new PetRuntime({
       userDataDir: deps.userDataDir,
       getWindow: () => this.win,
@@ -236,6 +157,27 @@ export class PetManager {
       setInterval: deps.setInterval,
       clearInterval: deps.clearInterval,
       getWorkArea: deps.getWorkArea,
+    });
+    this.roaming = new PetRoamingFacade({
+      deps,
+      getWindow: () => this.win,
+      getWindowGeneration: () => this.windowGeneration,
+      isOpen: () => this.isOpen(),
+      getCursor: () => this.readCursor(),
+      persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
+      forceInteractive: () => this.controller?.force(false),
+      getFixedSize: () => this.runtime.windowSize(),
+      getContentInsets: () => this.contentRect.insets(this.runtime.windowSize()),
+      onRoamStateChange: (snapshot) => this.approach?.handleRoamState(snapshot),
+      cancelDirectiveForRoam: () => {
+        this.cancelDirective();
+        this.directives.cancel();
+      },
+      canStartRoam: () => {
+        const phase = this.approach?.currentEvent()?.snapshot.phase;
+        return phase === undefined || phase === 'idle' || phase === 'stopped';
+      },
+      isApproachMovementActive: () => this.approach?.currentEvent()?.snapshot.phase === 'approaching',
     });
     this.directives = new PetDirectiveRelay({
       ready: () => this.directiveReady,
@@ -250,38 +192,6 @@ export class PetManager {
         if (!win || win.isDestroyed()) return;
         win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL, requestId);
       },
-    });
-    const roamSignals = deps.roamingSignals ?? createPetRoamingSignalSource();
-    this.roamSignals = roamSignals;
-    this.anchorPause = new PetAnchorPauseGuard({ signals: this.roamSignals, sit: this.sit });
-    this.roamSupervisor = new PetRoamingSupervisor({
-      host: {
-        isOpen: () => this.isOpen(),
-        getRoamState: () => this.roam.snapshot().state,
-        getRoamStopReason: () => this.roam.snapshot().stopReason,
-        canStartRoam: () => {
-          const phase = this.approach?.currentEvent()?.snapshot.phase;
-          return phase === undefined || phase === 'idle' || phase === 'stopped';
-        },
-        isApproachMovementActive: () => this.approach?.currentEvent()?.snapshot.phase === 'approaching',
-        startRoam: () => this.startRoam({
-          speedDip: ROAMING_PRODUCT_SPEED_DIP_PER_S, spanDip: ROAMING_PRODUCT_SPAN_DIP,
-          dwellMs: ROAMING_PRODUCT_DWELL_MS, maxTurns: ROAMING_PRODUCT_MAX_TURNS,
-        }),
-        pauseRoam: (reason) => this.pauseRoam(reason),
-        resumeRoam: () => this.resumeRoam(),
-        stopRoam: (reason) => this.stopRoam(reason),
-        returnRoamHome: () => this.returnRoamHome(),
-        cancelDirective: () => {
-          this.cancelDirective();
-          this.directives.cancel();
-        },
-      },
-      signals: roamSignals,
-      now: deps.now,
-      setTimeout: deps.setTimeout,
-      clearTimeout: deps.clearTimeout,
-      log: (message) => process.stdout.write(`[pet-roam-gate] ${message}\n`),
     });
     this.approachOverlay = createApproachOverlayBridge({
       ...(deps.targetHighlightOverlay ? { overlay: deps.targetHighlightOverlay } : {}),
@@ -312,19 +222,15 @@ export class PetManager {
       getWorkArea: (bounds) => readWorkArea(this.deps, bounds),
       getPetSize: () => this.runtime.windowSize(),
       getWindow: () => this.win,
-      getSignals: () => this.roamSignals.read(),
-      subscribeSignals: (listener) => this.roamSignals.subscribe(listener),
-      refreshSignals: () => this.roamSignals.refresh(),
+      getSignals: () => this.roaming.readSignals(),
+      subscribeSignals: (listener) => this.roaming.subscribeSignals(listener),
+      refreshSignals: () => this.roaming.refreshSignals(),
       isPrivacyActive: () => this.runtime.isPrivacyActive(),
-      startMove: (move) => {
-        const win = this.win;
-        if (!win || win.isDestroyed()) return false;
-        return this.roam.start(win, {
-          movementId: move.movementId, pathDip: move.pathDip,
-          allowedDisplayId: move.allowedDisplayId, oneWay: true,
-        });
-      },
-      stopMove: (reason) => { this.roam.stop(reason); },
+      startMove: (move) => this.roaming.startRoam({
+        movementId: move.movementId, pathDip: move.pathDip,
+        allowedDisplayId: move.allowedDisplayId, oneWay: true,
+      }),
+      stopMove: (reason) => { this.roaming.stopRoam(reason); },
       sendEvent: (event) => {
         const win = this.win;
         if (!win || win.isDestroyed()) {
@@ -339,6 +245,7 @@ export class PetManager {
       ...(deps.reobserveTarget ? { reobserveTarget: deps.reobserveTarget } : {}),
     });
   }
+
 
   isOpen(): boolean { return Boolean(this.win && !this.win.isDestroyed()); }
   /** 当前展示模型（归一后）；舞台退出恢复桌宠时用于还原原模型 */
@@ -403,50 +310,25 @@ export class PetManager {
   confirmModel(modelId: string): void { this.modelSwitch.confirm(modelId); }
 
   /** v7.8 Task 4：漫步入口（默认由设置关闭，Task 6 接线设置开关）；坐立/拖拽/抛掷中会被仲裁拒绝 */
-  startRoam(options: RoamStartOptions = {}): boolean {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return false;
-    // v7.13：严格按 current-display 在当前显示器内漫步，不再自动扩成跨屏通道
-    return this.roam.start(win, options);
-  }
+  startRoam(options: RoamStartOptions = {}): boolean { return this.roaming.startRoam(options); }
 
-  stopRoam(reason = 'stopped'): void {
-    this.roam.stop(reason);
-  }
+  stopRoam(reason = 'stopped'): void { this.roaming.stopRoam(reason); }
 
-  pauseRoam(reason = 'paused'): boolean {
-    const paused = this.roam.pause(reason);
-    if (paused) this.arbiter.pause(reason);
-    return paused;
-  }
+  pauseRoam(reason = 'paused'): boolean { return this.roaming.pauseRoam(reason); }
 
-  resumeRoam(): boolean {
-    const resumed = this.roam.resume();
-    if (resumed) this.arbiter.resume();
-    return resumed;
-  }
+  resumeRoam(): boolean { return this.roaming.resumeRoam(); }
 
-  returnRoamHome(): boolean {
-    return this.roam.returnHome();
-  }
+  returnRoamHome(): boolean { return this.roaming.returnRoamHome(); }
 
-  getRoamSnapshot(): RoamSnapshot {
-    return this.roam.snapshot();
-  }
+  getRoamSnapshot(): RoamSnapshot { return this.roaming.getRoamSnapshot(); }
 
-  getMotionSnapshot(): PetMotionArbiterSnapshot {
-    return this.arbiter.snapshot();
-  }
+  getMotionSnapshot(): PetMotionArbiterSnapshot { return this.roaming.getMotionSnapshot(); }
 
   /** v7.8 Task 6：桌宠窗上报漫游配置（默认关闭；非法载荷忽略） */
-  reportRoamingConfig(raw: unknown): void {
-    this.roamSupervisor.reportConfig(raw);
-  }
+  reportRoamingConfig(raw: unknown): void { this.roaming.reportRoamingConfig(raw); }
 
   /** v7.12：交互网关征询通过后立即尝试开始/恢复漫步（仍受设置与暂停矩阵约束） */
-  requestRoamingNow(): boolean {
-    return this.roamSupervisor.requestStartNow();
-  }
+  requestRoamingNow(): boolean { return this.roaming.requestRoamingNow(); }
 
   /** v7.12：交互网关征询通过后打开小剧场（主进程舞台窗与桌宠互斥由既有逻辑处理） */
   openTheaterFromPet(): void {
@@ -454,43 +336,30 @@ export class PetManager {
   }
 
   /** 渲染层/模型加载完成状态：未完成前不启动（并在被重新加载时暂停）漫步窗移 */
-  reportRoamingReady(ready: boolean): void {
-    this.roamSupervisor.setRendererReady(ready);
-  }
+  reportRoamingReady(ready: boolean): void { this.roaming.reportRoamingReady(ready); }
 
   /** 渲染层步态因行为/脚本/手势/坐姿等让位时暂停窗移，避免“窗口在走但角色待机” */
-  reportRoamingBlocked(blocked: boolean): void {
-    this.roamSupervisor.setRendererBlocked(blocked);
-  }
+  reportRoamingBlocked(blocked: boolean): void { this.roaming.reportRoamingBlocked(blocked); }
 
   /** v7.13：点击/征询期间暂缓漫步窗移；0 提前解除 */
-  holdRoaming(durationMs: number): void {
-    this.roamSupervisor.setInteractionHold(durationMs);
-  }
+  holdRoaming(durationMs: number): void { this.roaming.holdRoaming(durationMs); }
 
-  isRoamingAvailable(): boolean { return this.roamSupervisor.isAvailable(); }
-  isRoamingPaused(): boolean { return this.roamSupervisor.isPaused(); }
-  canReturnRoamHome(): boolean { return this.roamSupervisor.canReturnHome(); }
-  toggleRoamingPause(): boolean { return this.roamSupervisor.toggleRoamPause(); }
+  isRoamingAvailable(): boolean { return this.roaming.isRoamingAvailable(); }
+  isRoamingPaused(): boolean { return this.roaming.isRoamingPaused(); }
+  canReturnRoamHome(): boolean { return this.roaming.canReturnRoamHome(); }
+  toggleRoamingPause(): boolean { return this.roaming.toggleRoamingPause(); }
   /** 托盘/设置“停止并回到默认位置”：安全归位并保持暂停 */
-  returnRoamHomeByUser(): boolean { return this.roamSupervisor.returnHome(); }
+  returnRoamHomeByUser(): boolean { return this.roaming.returnRoamHomeByUser(); }
   /** 全局急停：立即停止漫游/转场/锚点跟随/拖拽/抛掷与进行中的表演（v7.11 Task 3 统一取消） */
   emergencyStopRoaming(): void {
     this.deps.onLocalStop?.('pet_emergency_stop');
-    this.transition.stop('stopped');
-    this.drag.end(null);
-    this.thrower.stop();
-    this.sit.stop();
-    // 漫游留给 supervisor 以 emergency 原因停止；其他未知来源（如未来 task 移动）一并停掉
-    if (this.arbiter.activeRequest()?.source !== 'roam') this.arbiter.stopAll('stopped');
-    this.roamSupervisor.emergencyStop();
+    this.roaming.emergencyStop();
   }
   setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
-    this.roamSupervisor.setExternalSignal(name, active);
-    this.anchorPause?.syncState();
+    this.roaming.setRoamingExternalSignal(name, active);
   }
-  getRoamingSnapshot(): import('./roaming/pet-roaming-supervisor').PetRoamingSupervisorSnapshot {
-    return this.roamSupervisor.getSnapshot();
+  getRoamingSnapshot(): PetRoamingSupervisorSnapshot {
+    return this.roaming.getRoamingSnapshot();
   }
 
   /** v7.9 Task 5：MCP/产品入口 → 接近会话（set 走 controller+既有漫游；clear 取消）。 */
@@ -540,32 +409,9 @@ export class PetManager {
     return true;
   }
 
-  private emitRoamMotion(
-    kind: 'idle' | 'start' | 'walk' | 'turn' | 'stop', snapshot?: RoamSnapshot, paused = false,
-  ): void {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return;
-    const snap = snapshot ?? this.roam.snapshot();
-    this.roamMotion.emit(kind, snap, win.getBounds(), this.windowGeneration, paused);
-  }
-
-  private sendRoamMotionEvent(event: PetRoamingMotionEvent): void {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return;
-    win.webContents.send(PET_ROAMING_MOTION_CHANNEL, event);
-  }
-
-  /** v7.11 Task 3：仅向当前窗口代际的桌宠窗发送锚点/转场状态（只读白名单事件，无标题/正文/路径）。 */
-  private sendWindowAnchorState(event: PetWindowAnchorStateEvent): void {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return;
-    if (event.petWindowGeneration !== this.windowGeneration) return;
-    win.webContents.send(PET_WINDOW_ANCHOR_STATE_CHANNEL, event);
-  }
-
   /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
   performDirective(raw: unknown): Promise<PetPerformanceReceipt> {
-    this.stopRoam('directive');
+    this.roaming.stopRoam('directive');
     return this.directives.perform(raw);
   }
 
@@ -698,14 +544,10 @@ export class PetManager {
     this.win = win;
     this.contentRect.reset();
     this.windowGeneration += 1;
-    this.roamMotion.reset();
     this.approach?.reset();
     this.approachOverlay.clear();
     this.approachExternalSignals.stop();
-    this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
-    this.transition.stop('window-generation-change');
-    this.sit.stop();
-    this.anchorState.reset();
+    this.roaming.attachWindow(win, this.windowGeneration);
 
     this.controller = new PetClickThroughController({
       setPenetrating: (penetrating) => {
@@ -728,7 +570,7 @@ export class PetManager {
     win.on('closed', () => this.handleClosed(win));
     this.hoverPoller.start(win);
     this.runtime.onWindowAttached(win);
-    this.roamSupervisor.onWindowAttached();
+    this.roaming.onWindowAttached();
   }
 
   /** 用户/UI 关闭：持久化位置后关窗；'closed' 事件里回收并唤回主窗 */
@@ -824,13 +666,7 @@ export class PetManager {
 
   /** v7.11 Task 3：点击/菜单/私聊等用户接管立即抢占或取消全部桌宠移动（拖拽/抛掷/坐边/转场/漫游）。 */
   private stopAllMotionForUserTakeover(roamReason: string): void {
-    // 先显式停转场以保留 user-takeover 原因，再统一停其余移动源。
-    this.transition.stop('user-takeover');
-    this.arbiter.stopAll('stopped');
-    this.drag.end(null);
-    this.thrower.stop();
-    this.sit.stop();
-    this.roam.stop(roamReason);
+    this.roaming.stopAllForUserTakeover(roamReason);
   }
 
   /** v6.4 M1：注入私聊窗打开器；未注入时「聊两句」仍走主窗预填草稿 */
@@ -893,9 +729,7 @@ export class PetManager {
     this.approach?.dispose();
     this.approachOverlay.close();
     this.approachExternalSignals.dispose();
-    this.anchorPause?.releaseWatch();
-    this.anchorPause?.releasePower();
-    this.roamSupervisor.dispose();
+    this.roaming.dispose();
   }
 
   /** 注册 pet:* IPC（身份校验：中继仅主窗、悬停/拖拽/菜单仅当前桌宠窗） */
@@ -910,9 +744,9 @@ export class PetManager {
         reportHitProxy: (raw) => this.hoverPoller.reportHitProxy(raw),
         reportContentRect: (raw) => this.contentRect.update(raw),
         focusMain: (path) => this.focusMain(path),
-        beginDrag: () => this.drag.begin(this.win),
-        dragTo: () => this.drag.dragTo(this.win),
-        endDrag: () => this.drag.end(this.win),
+        beginDrag: () => this.roaming.beginDrag(),
+        dragTo: () => this.roaming.dragTo(),
+        endDrag: () => this.roaming.endDrag(),
         requestMenu: () => this.requestMenu(),
         reportCompanionSettings: (raw) => this.companion.update(raw),
         reportPresenceConfig: (raw) => this.reportPresenceConfig(raw),
@@ -993,20 +827,14 @@ export class PetManager {
 
   private stopMotionForLifecycle(reason: MotionStopReason): void {
     this.deps.onLocalStop?.(`pet_motion_${reason}`);
-    this.transition.stop(anchorReasonForMotionStop(reason));
-    this.arbiter.stopAll(reason);
-    this.drag.end(null);
-    this.thrower.stop();
-    this.sit.stop();
-    this.roam.stop(reason);
+    this.roaming.stopForLifecycle(reason);
   }
 
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
     this.contentRect.reset();
     this.stopMotionForLifecycle('close');
-    this.anchorPause?.releaseWatch();
-    this.anchorPause?.releasePower();
+    this.roaming.releaseAnchorPause();
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
     this.currentRig = null;
@@ -1022,9 +850,9 @@ export class PetManager {
     this.approach?.onWindowClosed();
     this.approachOverlay.clear();
     this.approachExternalSignals.stop();
-    this.roamSupervisor.onWindowClosed();
+    this.roaming.onWindowClosed();
     this.windowGeneration += 1;
-    this.arbiter.setWindow(null, this.windowGeneration);
+    this.roaming.detachWindow(this.windowGeneration);
     this.pendingCloseReason = null;
     broadcastPetOpen(this.deps.getMainWindow(), false, reason);
   }

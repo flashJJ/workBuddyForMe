@@ -42,12 +42,14 @@ describe('v7.11 Task 3：PetManager 锚点状态广播、用户接管与生命�
     });
     expect(events.find((e) => e.status === 'attached')?.movementId).toMatch(/^sit-1-/);
 
-    const internals = h.manager as unknown as { sendWindowAnchorState(event: PetWindowAnchorStateEvent): void };
+    const internals = h.manager as unknown as {
+      roaming: { sendWindowAnchorState(event: PetWindowAnchorStateEvent): void };
+    };
     const before = sentCalls(attached.pet.wc).length;
-    internals.sendWindowAnchorState(validEvent(0));
-    internals.sendWindowAnchorState(validEvent(2));
+    internals.roaming.sendWindowAnchorState(validEvent(0));
+    internals.roaming.sendWindowAnchorState(validEvent(2));
     expect(sentCalls(attached.pet.wc).length).toBe(before);
-    internals.sendWindowAnchorState(validEvent(1));
+    internals.roaming.sendWindowAnchorState(validEvent(1));
     expect(sentCalls(attached.pet.wc).length).toBe(before + 1);
   });
 
