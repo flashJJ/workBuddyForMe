@@ -73,6 +73,14 @@ function exportExists(root, ref) {
   return null;
 }
 
+/** 备份归一函数必须真的在恢复流程（backup/restore 非测试源码）中被调用 */
+function symbolInvokedInRestore(root, symbol) {
+  const dir = path.join(root, 'packages', 'core', 'src', 'backup', 'restore');
+  if (!fs.existsSync(dir)) return false;
+  const re = new RegExp(`\\b${escapeRegExp(symbol)}\\b`);
+  return walkTs(dir).some((file) => re.test(fs.readFileSync(file, 'utf8')));
+}
+
 /** 校验 registry 与扫描面；返回 errors / stats，不直接退出（供 self-test 使用）。 */
 export function validateReferenceCoverage(root, registry) {
   const errors = [];
@@ -137,6 +145,32 @@ export function validateReferenceCoverage(root, registry) {
         errors.push(`cleanup 组 ${groupName}：测试文件不存在：${testPath}`);
       }
     }
+    // v7.70 ARC-01：备份归一映射（backup 引用须导出真实存在且在恢复流程被调用；或 backupNote 说明保留理由）
+    const backup = Array.isArray(group?.backup) ? group.backup : [];
+    const backupNote = typeof group?.backupNote === 'string' ? group.backupNote.trim() : '';
+    const backupTests = Array.isArray(group?.backupTests) ? group.backupTests : [];
+    if (backup.length === 0 && !backupNote) {
+      errors.push(`cleanup 组 ${groupName} 缺少备份归一映射（backup 引用或 backupNote 说明）`);
+    }
+    if (backup.length > 0 && backupTests.length === 0) {
+      errors.push(`cleanup 组 ${groupName} 有 backup 引用但缺少 backupTests`);
+    }
+    for (const ref of backup) {
+      const message = exportExists(root, ref);
+      if (message) {
+        errors.push(`cleanup 组 ${groupName} 备份归一：${message}`);
+        continue;
+      }
+      const symbol = ref.split('#')[1];
+      if (!symbolInvokedInRestore(root, symbol)) {
+        errors.push(`cleanup 组 ${groupName} 备份归一函数未被恢复流程调用：${symbol}`);
+      }
+    }
+    for (const testPath of backupTests) {
+      if (typeof testPath !== 'string' || !fs.existsSync(path.join(root, testPath))) {
+        errors.push(`cleanup 组 ${groupName}：备份归一测试文件不存在：${testPath}`);
+      }
+    }
   }
 
   return { errors, fields, cleanupFields, exemptFields };
@@ -156,9 +190,14 @@ function selfTest() {
     );
     write(
       'packages/core/src/services/settings/model-reference-cleanup.ts',
-      'export function clearDefaultModelReferences(): void {}\n',
+      'export function clearDefaultModelReferences(): void {}\nexport function repairDanglingModelReferences(): void {}\n',
     );
     write('packages/core/src/services/provider/model-reference-cleanup.test.ts', '// fixture\n');
+    write(
+      'packages/core/src/backup/restore/restore-extracted.ts',
+      'import { repairDanglingModelReferences } from "../../services/settings/model-reference-cleanup";\nexport function run() { repairDanglingModelReferences(); }\n',
+    );
+    write('packages/core/src/backup/restore/restore-model-refs.test.ts', '// fixture\n');
     const base = {
       scan: { roots: ['packages/shared/src/schemas'] },
       cleanupGroups: {
@@ -166,6 +205,8 @@ function selfTest() {
           storage: 'settings / plans',
           cleanup: ['packages/core/src/services/settings/model-reference-cleanup.ts#clearDefaultModelReferences'],
           tests: ['packages/core/src/services/provider/model-reference-cleanup.test.ts'],
+          backup: ['packages/core/src/services/settings/model-reference-cleanup.ts#repairDanglingModelReferences'],
+          backupTests: ['packages/core/src/backup/restore/restore-model-refs.test.ts'],
         },
       },
       fields: {
@@ -198,7 +239,42 @@ function selfTest() {
       { ...base, cleanupGroups: { models: { ...base.cleanupGroups.models, tests: ['packages/core/src/nope.test.ts'] } } },
       [/测试文件不存在/],
     );
-    console.log('reference-coverage self-test 通过（缺失登记/陈旧字段/清理导出/测试路径）');
+    const { backup: _backup, backupTests: _backupTests, ...groupWithoutBackup } = base.cleanupGroups.models;
+    expectError({ ...base, cleanupGroups: { models: groupWithoutBackup } }, [/缺少备份归一映射/]);
+    expectError(
+      {
+        ...base,
+        cleanupGroups: {
+          models: {
+            ...base.cleanupGroups.models,
+            backup: ['packages/core/src/services/settings/model-reference-cleanup.ts#missingBackupSymbol'],
+          },
+        },
+      },
+      [/备份归一：清理导出不存在/],
+    );
+    expectError(
+      {
+        ...base,
+        cleanupGroups: {
+          models: {
+            ...base.cleanupGroups.models,
+            backup: ['packages/core/src/services/settings/model-reference-cleanup.ts#clearDefaultModelReferences'],
+          },
+        },
+      },
+      [/备份归一函数未被恢复流程调用/],
+    );
+    expectError(
+      {
+        ...base,
+        cleanupGroups: {
+          models: { ...base.cleanupGroups.models, backupTests: ['packages/core/src/nope-backup.test.ts'] },
+        },
+      },
+      [/备份归一测试文件不存在/],
+    );
+    console.log('reference-coverage self-test 通过（缺失登记/陈旧字段/清理导出/测试路径/备份归一映射）');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -232,7 +308,7 @@ function main() {
   }
   console.log(
     `reference-coverage check: PASS（扫描字段 ${result.fields.size}，cleanup 覆盖 ${result.cleanupFields}，` +
-      `非持久化豁免 ${result.exemptFields}，清理导出/测试路径均存在）`,
+      `非持久化豁免 ${result.exemptFields}，清理导出/测试路径与备份归一映射均存在）`,
   );
 }
 

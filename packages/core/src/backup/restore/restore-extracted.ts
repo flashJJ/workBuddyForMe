@@ -13,6 +13,7 @@ import type { ServiceDeps } from '../../services/base/deps';
 import { ApiError } from '@wbfm/shared/errors';
 import { restoreSettings, restoreKnowledge, restoreConversationsTrack, restoreAttachmentsMeta, restoreSkillsState } from './restore-ops';
 import { repairDanglingBindings } from '../../services/lifecycle';
+import { repairDanglingModelReferences } from '../../services/settings/model-reference-cleanup';
 import { restoreProjects } from './restore-projects';
 import { restoreTasks, type TaskTrackEntry } from '../portability/restore-tasks-track';
 import {
@@ -234,6 +235,8 @@ export async function restoreExtractedArchive(
 
     // v7.55：恢复事务末尾统一归一（settings 全局默认/作用域、项目/助手/工作流/检查点/会议 grant 悬空引用）
     repairDanglingBindings(deps.db);
+    // v7.70 ARC-01：备份恢复归一——清理目标机不存在的模型引用（模型不入档；设置默认/备用链/阶段计划/工作流图）
+    repairDanglingModelReferences(deps.db);
     return result;
   }).immediate();
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "v7.70 ARC-01：shared 契约中持久化绑定类引用字段登记表。新增引用字段必须登记为 cleanup 组（校验清理导出与测试路径）或显式非持久化分类（derived/runtime/event/request/artifact-manifest）。",
+  "note": "v7.70 ARC-01：shared 契约中持久化绑定类引用字段登记表。新增引用字段必须登记为 cleanup 组（校验清理导出与测试路径）或显式非持久化分类（derived/runtime/event/request/artifact-manifest）。cleanup 组还须声明备份归一映射：backup（恢复流程中实际调用的归一函数引用，校验导出存在且在 backup/restore 中被调用）或 backupNote（明确不自动归一/保留的理由），并附 backupTests 测试路径。",
   "scan": {
     "roots": [
       "packages/shared/src/schemas",
@@ -18,6 +18,12 @@
       ],
       "tests": [
         "packages/core/src/services/provider/model-reference-cleanup.test.ts"
+      ],
+      "backup": [
+        "packages/core/src/services/settings/model-reference-cleanup.ts#repairDanglingModelReferences"
+      ],
+      "backupTests": [
+        "packages/core/src/backup/restore/__tests__/model-refs/restore-model-refs.test.ts"
       ]
     },
     "avatarReferences": {
@@ -29,6 +35,11 @@
       ],
       "tests": [
         "packages/core/src/services/media/vrm-avatar-service.test.ts"
+      ],
+      "backupNote": "备份不携带 .vrm 模型文件：precheck 警告需重新导入 VRM 形象；删除 VRM 时自我域数据默认保留并写 vrm_avatar_deleted 审计（不自动清理/归档），恢复时同样保留数据等待重新导入对应形象，故不做自动归一",
+      "backupTests": [
+        "packages/core/src/services/media/vrm-avatar-service.test.ts",
+        "packages/core/src/backup/restore/__tests__/restore.test.ts"
       ]
     },
     "assistantReferences": {
@@ -38,6 +49,13 @@
       ],
       "tests": [
         "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ],
+      "backup": [
+        "packages/core/src/services/lifecycle/repair.ts#repairDanglingBindings"
+      ],
+      "backupTests": [
+        "packages/core/src/services/lifecycle/repair.test.ts",
+        "packages/core/src/backup/restore/__tests__/restore.test.ts"
       ]
     },
     "knowledgeBaseReferences": {
@@ -47,6 +65,13 @@
       ],
       "tests": [
         "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ],
+      "backup": [
+        "packages/core/src/services/lifecycle/repair.ts#repairDanglingBindings"
+      ],
+      "backupTests": [
+        "packages/core/src/services/lifecycle/repair.test.ts",
+        "packages/core/src/backup/restore/__tests__/meeting-knowledge-restore.test.ts"
       ]
     },
     "skillReferences": {
@@ -56,6 +81,12 @@
       ],
       "tests": [
         "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ],
+      "backup": [
+        "packages/core/src/services/lifecycle/repair.ts#repairDanglingBindings"
+      ],
+      "backupTests": [
+        "packages/core/src/services/lifecycle/repair.test.ts"
       ]
     }
   },
