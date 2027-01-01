@@ -22,9 +22,15 @@ describe('快捷键自定义（UX-06）', () => {
     renderWithProviders(<ShortcutsHost />);
     fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
     expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
+    // 侧栏组默认键位直接显示（可自定义）
+    expect(screen.getByTestId('shortcut-keys-sidebarViewProjects').textContent).toBe('Alt + 1');
+    expect(screen.getByTestId('shortcut-keys-newConversation').textContent).toBe(
+      'Alt + Shift + N',
+    );
 
     fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
-    expect(screen.getByTestId('shortcuts-customize-note').textContent).toContain('其余快捷键固定');
+    expect(screen.getByTestId('shortcuts-customize-note').textContent).toContain('可自定义');
+    expect(screen.getByTestId('shortcuts-customize-note').textContent).toContain('急停固定');
 
     // 把快捷键浮层改为 Ctrl+Shift+O
     fireEvent.click(screen.getByTestId('shortcuts-record-shortcutsOverlay'));
@@ -35,6 +41,7 @@ describe('快捷键自定义（UX-06）', () => {
       ),
     );
     expect(readShortcutBindings(window.localStorage).shortcutsOverlay).toEqual({
+      mod: 'ctrl',
       key: 'o',
       shift: true,
     });
@@ -45,6 +52,20 @@ describe('快捷键自定义（UX-06）', () => {
     await waitFor(() =>
       expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + Shift + P'),
     );
+
+    // 侧栏快捷键同样可改键（Alt 组）
+    fireEvent.click(screen.getByTestId('shortcuts-record-sidebarViewRecent'));
+    fireEvent.keyDown(window, { key: 'R', code: 'KeyR', altKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-sidebarViewRecent').textContent).toBe(
+        'Alt + Shift + R',
+      ),
+    );
+    expect(readShortcutBindings(window.localStorage).sidebarViewRecent).toEqual({
+      mod: 'alt',
+      key: 'r',
+      shift: true,
+    });
     fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
 
     // 新快捷键关闭浮层

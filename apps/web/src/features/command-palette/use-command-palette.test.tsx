@@ -36,7 +36,7 @@ describe('命令面板窗口内快捷键（UX-06）', () => {
   it('自定义命令面板快捷键后仅新组合键生效（Ctrl+K 不再打开）', () => {
     window.localStorage.setItem(
       SHORTCUT_BINDINGS_STORAGE_KEY,
-      JSON.stringify({ commandPalette: { key: 'p', shift: true } }),
+      JSON.stringify({ commandPalette: { mod: 'ctrl', key: 'p', shift: true } }),
     );
     renderWithProviders(<CommandPaletteHost />);
     fireEvent.keyDown(window, { key: 'k', code: 'KeyK', ctrlKey: true });

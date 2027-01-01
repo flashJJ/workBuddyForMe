@@ -1,17 +1,30 @@
 /**
- * UX-06：窗口内主快捷键自定义（命令面板 / 全局检索 / 快捷键浮层）。
+ * UX-06：窗口内快捷键自定义（通用组 3 项 + 侧栏组 5 项）。
  *
- * - 绑定格式：Mod（Ctrl 或 Cmd）+ 可选 Shift + 单个字母/数字 或 `/`；
- * - 仅自定义上述三个主快捷键；侧栏/舞台等其余快捷键保持固定（浮层内注明）；
+ * - 绑定格式：修饰键为 Mod（Ctrl/Cmd）或 Alt 二选一 + 可选 Shift + 单个字母/数字/`/` 或 ↑/↓；
+ * - 可自定义：命令面板、全局检索、快捷键浮层、项目视图、最近视图、上/下一条会话、新建对话；
+ *   对话/命令面板/舞台等其余快捷键与系统级急停（Ctrl+Alt+Esc）保持固定（浮层内注明）；
  * - 持久化在 localStorage（与设置页收藏/最近一致），跨会话保留；
- * - 冲突检测：同一组合键不能被两个动作占用；默认值彼此不冲突；
- * - 非法/冲突的存储内容在读取时安全回退默认，不阻断页面。
+ * - 冲突检测：相同修饰族+键+Shift 不能被两个动作占用（Ctrl+K 与 Alt+K 不冲突）；
+ * - 非法/冲突的存储内容在读取时安全回退默认，不阻断页面；旧存储缺 mod 时按 Ctrl 兼容读取。
  */
 
-export type ShortcutActionId = 'commandPalette' | 'globalSearch' | 'shortcutsOverlay';
+export type ShortcutActionId =
+  | 'commandPalette'
+  | 'globalSearch'
+  | 'shortcutsOverlay'
+  | 'sidebarViewProjects'
+  | 'sidebarViewRecent'
+  | 'previousConversation'
+  | 'nextConversation'
+  | 'newConversation';
+
+export type ShortcutModifier = 'ctrl' | 'alt';
 
 export interface ShortcutBinding {
-  /** 小写字母 / 数字 / `/` */
+  /** ctrl = Ctrl/Cmd；alt = Alt */
+  mod: ShortcutModifier;
+  /** 小写字母 / 数字 / `/` / `arrowup` / `arrowdown` */
   key: string;
   shift: boolean;
 }
@@ -24,12 +37,22 @@ export const SHORTCUT_ACTION_IDS: readonly ShortcutActionId[] = [
   'commandPalette',
   'globalSearch',
   'shortcutsOverlay',
+  'sidebarViewProjects',
+  'sidebarViewRecent',
+  'previousConversation',
+  'nextConversation',
+  'newConversation',
 ];
 
 export const DEFAULT_SHORTCUT_BINDINGS: ShortcutBindings = {
-  commandPalette: { key: 'k', shift: false },
-  globalSearch: { key: 'f', shift: true },
-  shortcutsOverlay: { key: '/', shift: false },
+  commandPalette: { mod: 'ctrl', key: 'k', shift: false },
+  globalSearch: { mod: 'ctrl', key: 'f', shift: true },
+  shortcutsOverlay: { mod: 'ctrl', key: '/', shift: false },
+  sidebarViewProjects: { mod: 'alt', key: '1', shift: false },
+  sidebarViewRecent: { mod: 'alt', key: '2', shift: false },
+  previousConversation: { mod: 'alt', key: 'arrowup', shift: false },
+  nextConversation: { mod: 'alt', key: 'arrowdown', shift: false },
+  newConversation: { mod: 'alt', key: 'n', shift: true },
 };
 
 export interface ShortcutKeyLike {
@@ -41,23 +64,35 @@ export interface ShortcutKeyLike {
   code?: string;
 }
 
-const ALLOWED_KEY = /^[a-z0-9/]$/;
+const ALLOWED_KEY = /^(?:[a-z0-9/]|arrowup|arrowdown)$/;
 
-const signatureOf = (binding: ShortcutBinding) => `${binding.shift ? 'S+' : ''}${binding.key}`;
+const signatureOf = (binding: ShortcutBinding) =>
+  `${binding.mod}:${binding.shift ? 'S+' : ''}${binding.key}`;
 
-/** 归一化事件键：`/` 兼容 Ctrl+/ 与 Ctrl+Shift+/（key='?'，code='Slash'） */
+/** 归一化事件键：`/` 兼容 Ctrl+/ 与 Ctrl+Shift+/（key='?'，code='Slash'）；方向键归为 arrowup/arrowdown */
 export function normalizeShortcutEventKey(event: ShortcutKeyLike): string | null {
+  if (event.key === 'ArrowUp') return 'arrowup';
+  if (event.key === 'ArrowDown') return 'arrowdown';
   if (event.code === 'Slash') return '/';
   const key = String(event.key).toLowerCase();
   return ALLOWED_KEY.test(key) ? key : null;
 }
 
-/** 从键盘事件得到绑定；无 Ctrl/Cmd、带 Alt 或非允许键返回 null */
+/** 归一化事件修饰族：Ctrl/Cmd 与 Alt 恰好一个 → ctrl/alt；无修饰或同时按下返回 null */
+function modifierFromEvent(event: ShortcutKeyLike): ShortcutModifier | null {
+  const mod = Boolean(event.ctrlKey || event.metaKey);
+  const alt = Boolean(event.altKey);
+  if (mod === alt) return null;
+  return alt ? 'alt' : 'ctrl';
+}
+
+/** 从键盘事件得到绑定；无有效修饰/非允许键返回 null */
 export function bindingFromShortcutEvent(event: ShortcutKeyLike): ShortcutBinding | null {
-  if (event.altKey || !(event.ctrlKey || event.metaKey)) return null;
+  const mod = modifierFromEvent(event);
+  if (!mod) return null;
   const key = normalizeShortcutEventKey(event);
   if (!key) return null;
-  return { key, shift: key === '/' ? false : Boolean(event.shiftKey) };
+  return { mod, key, shift: key === '/' ? false : Boolean(event.shiftKey) };
 }
 
 /** 判断键盘事件是否匹配绑定（默认绑定与自定义绑定共用） */
@@ -65,7 +100,8 @@ export function eventMatchesShortcutBinding(
   event: ShortcutKeyLike,
   binding: ShortcutBinding,
 ): boolean {
-  if (event.altKey || !(event.ctrlKey || event.metaKey)) return false;
+  const mod = modifierFromEvent(event);
+  if (!mod || mod !== binding.mod) return false;
   const key = normalizeShortcutEventKey(event);
   if (key !== binding.key) return false;
   const shift = key === '/' ? false : Boolean(event.shiftKey);
@@ -74,14 +110,16 @@ export function eventMatchesShortcutBinding(
 
 function sanitizeBinding(raw: unknown): ShortcutBinding | null {
   if (!raw || typeof raw !== 'object') return null;
-  const value = raw as { key?: unknown; shift?: unknown };
+  const value = raw as { mod?: unknown; key?: unknown; shift?: unknown };
   if (typeof value.key !== 'string') return null;
   const key = value.key.toLowerCase();
   if (!ALLOWED_KEY.test(key)) return null;
-  return { key, shift: key === '/' ? false : Boolean(value.shift) };
+  // 兼容首版存储（无 mod 字段）：按 Ctrl/Cmd 处理
+  const mod: ShortcutModifier = value.mod === 'alt' ? 'alt' : 'ctrl';
+  return { mod, key, shift: key === '/' ? false : Boolean(value.shift) };
 }
 
-/** 读取/校验存储；非法或与其他动作冲突的条目回退默认值，保证三项始终可用且不重复 */
+/** 读取/校验存储；非法或与其他动作冲突的条目回退默认值，保证所有动作始终可用且不重复 */
 export function resolveShortcutBindings(raw: unknown): ShortcutBindings {
   const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const result: ShortcutBindings = { ...DEFAULT_SHORTCUT_BINDINGS };
@@ -175,15 +213,24 @@ export function isDefaultShortcutBindings(bindings: ShortcutBindings): boolean {
   );
 }
 
-/** 浮层/设置展示格式：`Ctrl + Shift + F`（默认值与 shared KEYBOARD_SHORTCUTS 文案完全一致） */
+const displayKey = (key: string) => {
+  if (key === 'arrowup') return '↑';
+  if (key === 'arrowdown') return '↓';
+  return key === '/' ? '/' : key.toUpperCase();
+};
+
+/** 浮层展示格式：`Ctrl + Shift + F` / `Alt + Shift + N`（默认值与 shared KEYBOARD_SHORTCUTS 文案完全一致） */
 export function formatBindingKeys(binding: ShortcutBinding): string {
-  const key = binding.key === '/' ? '/' : binding.key.toUpperCase();
-  return `Ctrl + ${binding.shift ? 'Shift + ' : ''}${key}`;
+  const modifier = binding.mod === 'alt' ? 'Alt' : 'Ctrl';
+  return `${modifier} + ${binding.shift ? 'Shift + ' : ''}${displayKey(binding.key)}`;
 }
 
-/** 提示文案格式：非 mac `Ctrl+K` / `Ctrl+Shift+F`；mac `⌘K` / `⌘⇧F` */
+/** 提示文案格式：非 mac `Ctrl+K` / `Alt+Shift+N`；mac `⌘K` / `⌥⇧N` */
 export function formatBindingHint(binding: ShortcutBinding, isMac: boolean): string {
-  const key = binding.key === '/' ? '/' : binding.key.toUpperCase();
+  const key = displayKey(binding.key);
+  if (binding.mod === 'alt') {
+    return isMac ? `⌥${binding.shift ? '⇧' : ''}${key}` : `Alt+${binding.shift ? 'Shift+' : ''}${key}`;
+  }
   if (isMac) return `⌘${binding.shift ? '⇧' : ''}${key}`;
   return `Ctrl+${binding.shift ? 'Shift+' : ''}${key}`;
 }

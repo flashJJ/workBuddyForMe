@@ -18,7 +18,8 @@ export const zhShortcuts = {
     recording: '请按下新快捷键…（Esc 取消）',
     invalid: '仅支持 Ctrl/Cmd + 字母、数字 或 /（可加 Shift）',
     conflict: '与「{action}」冲突，请换一个组合键',
-    fixedNote: '可自定义：打开命令面板 / 打开全局检索 / 查看快捷键；其余快捷键固定。',
+    fixedNote:
+      '可自定义：通用组（命令面板 / 全局检索 / 快捷键浮层）与侧栏组（项目/最近视图、上/下一条会话、新建对话）；对话/命令面板/舞台快捷键与急停固定。',
   },
   groups: {
     global: '通用',
@@ -71,7 +72,8 @@ export const enShortcuts = {
     recording: 'Press a new shortcut… (Esc to cancel)',
     invalid: 'Use Ctrl/Cmd + a letter, digit, or / (Shift optional)',
     conflict: 'Conflicts with "{action}". Choose another combination.',
-    fixedNote: 'Customizable: Open command palette / Open global search / Show shortcuts. Other shortcuts stay fixed.',
+    fixedNote:
+      'Customizable: General group (command palette / global search / shortcuts overlay) and Sidebar group (Projects/Recent view, previous/next conversation, new conversation). Chat, command-palette, stage shortcuts and emergency stop stay fixed.',
   },
   groups: {
     global: 'General',

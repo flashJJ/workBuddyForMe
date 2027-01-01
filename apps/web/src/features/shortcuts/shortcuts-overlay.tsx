@@ -30,21 +30,31 @@ const ACTION_LABEL_KEYS: Record<ShortcutActionId, MessageKey> = {
   commandPalette: 'shortcuts.items.commandPalette',
   globalSearch: 'shortcuts.items.globalSearch',
   shortcutsOverlay: 'shortcuts.items.shortcutsOverlay',
+  sidebarViewProjects: 'shortcuts.items.sidebarViewProjects',
+  sidebarViewRecent: 'shortcuts.items.sidebarViewRecent',
+  previousConversation: 'shortcuts.items.previousConversation',
+  nextConversation: 'shortcuts.items.nextConversation',
+  newConversation: 'shortcuts.items.newConversation',
 };
 
 const ACTION_BY_LABEL_KEY: Partial<Record<MessageKey, ShortcutActionId>> = {
   'shortcuts.items.commandPalette': 'commandPalette',
   'shortcuts.items.globalSearch': 'globalSearch',
   'shortcuts.items.shortcutsOverlay': 'shortcutsOverlay',
+  'shortcuts.items.sidebarViewProjects': 'sidebarViewProjects',
+  'shortcuts.items.sidebarViewRecent': 'sidebarViewRecent',
+  'shortcuts.items.previousConversation': 'previousConversation',
+  'shortcuts.items.nextConversation': 'nextConversation',
+  'shortcuts.items.newConversation': 'newConversation',
 };
 
 const kbdClass = 'rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]';
 
 /**
  * 快捷键浮层（v1.2 M5，Ctrl+/；UX-06 可自定义）：
- * 数据来自 KEYBOARD_SHORTCUTS 共享常量；通用组中的命令面板 / 全局检索 / 快捷键浮层
- * 显示并编辑当前实际绑定（localStorage 持久化，冲突/非法键拒绝，可恢复默认）。
- * 其余快捷键保持固定；急停（Ctrl+Alt+Esc）为唯一系统级全局热键。
+ * 数据来自 KEYBOARD_SHORTCUTS 共享常量；通用组 3 项与侧栏组 5 项显示并编辑当前实际绑定
+ * （localStorage 持久化，冲突/非法键拒绝，可恢复默认）。
+ * 对话/命令面板/舞台快捷键与急停（Ctrl+Alt+Esc）保持固定；急停为唯一系统级全局热键。
  */
 export function ShortcutsOverlay({ open, onOpenChange }: Props) {
   const { t } = useI18n();
