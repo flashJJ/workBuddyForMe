@@ -331,3 +331,46 @@ jobs:
         # 参考 release.yml 在慢机上的口径压到 2，并在日志里打印耗时便于下次调参。
         run: time pnpm test:unit --concurrency=2
         timeout-minutes: 90
+
+  # ENG-08（2027-01-02）：把 Node 22（engines 声明下限）与 macOS 纳入 CI 实测。
+  # 轻量兼容矩阵：不跑 E2E/Electron/全量覆盖率，只做安装 + 全量静态门禁 + 共享包单测，
+  # 以可控成本验证「Node 22 / macOS 上安装、typecheck、lint、结构/文档门禁与纯 JS 单测可用」。
+  # 与 quality-and-tests/unit-tests 不同，这里用 setup-node 显式安装目标 Node 版本（不依赖 runner 预装）。
+  compat-matrix:
+    name: "compat (${{ matrix.os }}, Node ${{ matrix.node }})"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: '22'
+          - os: macos-latest
+            node: '24'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（读取 packageManager 字段）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装目标 Node（兼容矩阵）
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: 安装依赖（跳过 Electron 二进制，本 job 不跑桌面单测）
+        run: pnpm install --frozen-lockfile --prefer-offline
+        timeout-minutes: 15
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - name: 兼容性静态门禁（typecheck/lint/结构/文档事实等）
+        run: pnpm check
+        timeout-minutes: 20
+
+      - name: 共享包单测（Node 22 / macOS 运行态冒烟）
+        run: pnpm --filter @wbfm/shared exec vitest run
+        timeout-minutes: 10

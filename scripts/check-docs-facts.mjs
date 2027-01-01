@@ -12,6 +12,9 @@
  * 7) README「技术栈」版本与 package.json 对齐：root（Node/pnpm/Turborepo）、
  *    web（Next.js/React/TypeScript/Tailwind CSS）、desktop（Electron/electron-builder/
  *    electron-updater/@nut-tree-fork/nut-js）；公开副本同样校验（README 属公开资料）。
+ * 8) workflow 步骤级校验（REQUIRED_WORKFLOW_STEPS）：CI/nightly/release/visual 的关键
+ *    步骤命令与 action 不得被删除/降级（如 pnpm check、test:integration、test:e2e:smoke、
+ *    mutation ratchet、release-reconcile、`--publish never`、compat-matrix 的 setup-node 等）。
  *
  * 公开副本（GitHub 重放只保留 docs/roadmap，无 docs/development.md）只校验 README 事实
  * （版本/发行说明/证据/Node/测试命令）；依赖 docs/development.md 的 3)~6) 跳过并注明。
@@ -40,6 +43,172 @@ export function parseWorkflowJobs(yaml) {
     if (match) jobs.push(match[1]);
   }
   return jobs;
+}
+
+/** 按顶层 jobs: 下缩进 2 的键切分 job 块（块内允许空行、注释与缩进内容） */
+export function parseWorkflowJobBlocks(yaml) {
+  const lines = yaml.split(/\r?\n/);
+  const jobsIndex = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+  if (jobsIndex < 0) return {};
+  const blocks = {};
+  let current = null;
+  let buffer = [];
+  for (let i = jobsIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^\S/.test(line) && !line.startsWith('#')) break;
+    const jobMatch = /^  ([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (jobMatch) {
+      if (current) blocks[current] = buffer.join('\n');
+      current = jobMatch[1];
+      buffer = [];
+      continue;
+    }
+    if (current) buffer.push(line);
+  }
+  if (current) blocks[current] = buffer.join('\n');
+  return blocks;
+}
+
+/** 解析 job 块内的步骤：提取 name、run（含 `run: |` 块）与 uses，供步骤级事实校验 */
+export function parseWorkflowSteps(jobBlock) {
+  const lines = jobBlock.split(/\r?\n/);
+  const steps = [];
+  let k = 0;
+  while (k < lines.length) {
+    const start = /^      - name: (.+)$/.exec(lines[k]);
+    if (!start) {
+      k += 1;
+      continue;
+    }
+    const step = { name: start[1].trim(), run: '', uses: '' };
+    steps.push(step);
+    k += 1;
+    while (k < lines.length && !/^      - /.test(lines[k])) {
+      const line = lines[k];
+      const usesMatch = /^        uses: (.+)$/.exec(line);
+      if (usesMatch) step.uses = usesMatch[1].trim();
+      const runMatch = /^        run: (.*)$/.exec(line);
+      if (runMatch) {
+        const rest = runMatch[1].trim();
+        if (rest === '|' || rest === '>') {
+          k += 1;
+          const parts = [];
+          while (k < lines.length && (/^          /.test(lines[k]) || lines[k].trim() === '')) {
+            parts.push(lines[k].trim());
+            k += 1;
+          }
+          step.run = parts.join('\n');
+          continue;
+        }
+        step.run = rest;
+      }
+      k += 1;
+    }
+  }
+  return steps;
+}
+
+/**
+ * ENG-08 workflow 步骤级事实：这些命令/动作必须仍出现在对应 job 的步骤里
+ * （与 docs/development.md「CI 工作流」描述和发版/安全约束对应；防止步骤被误删/改名/降级）。
+ */
+export const REQUIRED_WORKFLOW_STEPS = {
+  'ci.yml': {
+    'quality-and-tests': [
+      'pnpm audit:prod',
+      'pnpm check',
+      'pnpm eval:rag',
+      'pnpm test:eval',
+      'pnpm test:scripts',
+      'pnpm selftest',
+      'pnpm test:integration',
+      'pnpm build:web',
+      'pnpm check:exports',
+      'pnpm test:e2e:smoke',
+      'node scripts/e2e/report-quality.mjs --scope smoke',
+      'pnpm test:e2e:visual',
+      'pnpm eval:acceptance',
+      'pnpm eval:tools',
+      'pnpm eval:agent:server',
+    ],
+    'unit-tests': ['node node_modules/electron/install.js', 'pnpm test:unit --concurrency=2'],
+    'replay-compare': ['pnpm build:web', 'pnpm eval:replay --compare=last'],
+    'compat-matrix': [
+      'actions/setup-node@v4',
+      'pnpm install --frozen-lockfile --prefer-offline',
+      'pnpm check',
+      'pnpm --filter @wbfm/shared exec vitest run',
+    ],
+  },
+  'nightly.yml': {
+    'acceptance-nightly': [
+      'pnpm build:web',
+      'node scripts/acceptance/run.mjs',
+      'pnpm eval:tools',
+      'pnpm eval:replay',
+      'pnpm test:e2e:visual',
+    ],
+    'web-e2e-nightly': ['pnpm test:e2e', 'node scripts/e2e/report-quality.mjs --scope full'],
+    'mutation-nightly': [
+      'pnpm mutate:reliability',
+      'node scripts/mutation-summary.mjs',
+      'pnpm check:mutation-ratchet',
+    ],
+  },
+  'release.yml': {
+    preflight: ['ci.yml'],
+    windows: [
+      'pnpm audit:prod',
+      'pnpm sync-version:check',
+      'pnpm check',
+      'pnpm test:unit --concurrency=2',
+      'pnpm selftest',
+      'pnpm build:web',
+      'pnpm check:exports',
+      'pnpm --filter @wbfm/desktop build',
+      'node apps/desktop/scripts/prepare-server.mjs',
+      'pnpm exec electron-builder --win --x64 --publish never',
+      'node scripts/release-sbom.mjs',
+      'node scripts/release-manifest.mjs',
+      'gh release upload',
+      'node scripts/release-reconcile.mjs',
+    ],
+  },
+  'visual.yml': {
+    visual: ['pnpm test:e2e:visual', 'actions/upload-artifact@v4'],
+  },
+};
+
+/** 校验 workflow 关键步骤命令是否存在（需求表可注入，便于自测） */
+export function findWorkflowStepErrors(workflows, requirements = REQUIRED_WORKFLOW_STEPS) {
+  const errors = [];
+  for (const [fileName, jobRequirements] of Object.entries(requirements)) {
+    const yaml = workflows[fileName];
+    if (!yaml) {
+      errors.push(`workflow 步骤校验缺少工作流文件：${fileName}`);
+      continue;
+    }
+    const blocks = parseWorkflowJobBlocks(yaml);
+    for (const [job, commands] of Object.entries(jobRequirements)) {
+      const block = blocks[job];
+      if (block === undefined) {
+        errors.push(`workflow ${fileName} 缺少 job：${job}（步骤级校验）`);
+        continue;
+      }
+      const steps = parseWorkflowSteps(block);
+      if (steps.length === 0) {
+        errors.push(`workflow ${fileName} 的 job ${job} 未解析到步骤（步骤级校验）`);
+        continue;
+      }
+      const corpus = steps.map((step) => `${step.run}\n${step.uses}`).join('\n');
+      for (const command of commands) {
+        if (!corpus.includes(command)) {
+          errors.push(`workflow ${fileName} 的 job ${job} 缺少必需步骤命令/动作：${command}`);
+        }
+      }
+    }
+  }
+  return errors;
 }
 
 /** 提取 README「测试与质量」代码块中的 pnpm 脚本名 */
@@ -213,17 +382,21 @@ export function findDocsFactsErrors({
     if (!verifyLine) errors.push('docs/development.md 缺少 pnpm verify:local 说明');
   }
 
-  // 6) 支持矩阵事实
+  // 6) 支持矩阵事实（2027-01-02 起 Node 22 与 macOS 已纳入 compat-matrix CI）
   if (!publicMirror) {
     if (!development.includes('支持矩阵与已验证环境')) {
       errors.push('docs/development.md 缺少「支持矩阵与已验证环境」章节');
     }
-    if (!development.includes('Node 22 未在 CI 矩阵实测')) {
-      errors.push('docs/development.md 支持矩阵缺少 Node 22 未实测说明');
+    if (!development.includes('Node 22 已纳入 CI')) {
+      errors.push('docs/development.md 支持矩阵缺少「Node 22 已纳入 CI」事实');
     }
-    if (!development.includes('macOS') || !development.includes('未在 CI 验证')) {
-      errors.push('docs/development.md 支持矩阵缺少 macOS 未验证说明');
+    if (!development.includes('macOS 已纳入 CI')) {
+      errors.push('docs/development.md 支持矩阵缺少「macOS 已纳入 CI」事实');
     }
+  }
+  // 6.1) README 环境事实：Node 22 / macOS 的兼容矩阵入口
+  if (!readme.includes('compat-matrix')) {
+    errors.push('README 环境要求未说明 Node 22 / macOS 的兼容矩阵（compat-matrix）');
   }
   return errors;
 }
@@ -261,6 +434,7 @@ function selfTest() {
     '> 当前版本：**v7.70.0**（2026-12-30）',
     '详见 [v7.70.0 发行说明](docs/roadmap/v7.70.0-release-notes.md)。',
     'Node.js 24（`.nvmrc`；root `engines` 要求 ≥ 22.13）。',
+    '兼容矩阵：ci.yml 的 compat-matrix 覆盖 Node 22 与 macOS。',
     'v7.70.0 验证证据（2027-01-01）：pnpm check 通过。',
     '## 技术栈',
     '| 运行时 | Node.js 24（`.nvmrc`；root `engines` ≥ 22.13）· pnpm 11.24 · Turborepo 2.5 |',
@@ -279,8 +453,8 @@ function selfTest() {
     '- `.github/workflows/ci.yml`：`build`。',
     '- `.github/workflows/release.yml`：`preflight`、`windows`。',
     '### 支持矩阵与已验证环境',
-    '| Node | 24 | root `engines` ≥ 22.13；Node 22 未在 CI 矩阵实测 |',
-    '| macOS | 未在 CI 验证 | Web 仅 Node 可运行场景 |',
+    '| Node | 24 | root `engines` ≥ 22.13；Node 22 已纳入 CI（compat-matrix，ubuntu-latest） |',
+    '| macOS | macOS 已纳入 CI（compat-matrix，macos-latest） | 仅静态门禁与共享包单测，不承诺桌面端 |',
     '1. `pnpm verify:local`（等价于 `pnpm check` + `pnpm test:unit` + `pnpm build:web`）。',
   ].join('\n');
   const base = { readme, development, pkg, webPkg, desktopPkg, nvmrc, workflows, releaseNotesExists: true };
@@ -353,6 +527,77 @@ function selfTest() {
     }).some((e) => e.includes('verify:local')),
     '应检出 verify:local 说明与脚本链不一致',
   );
+  check(
+    findDocsFactsErrors({
+      ...base,
+      development: development.replace('Node 22 已纳入 CI', 'Node 22 未在 CI 矩阵实测'),
+    }).some((e) => e.includes('Node 22')),
+    '应检出 Node 22 CI 事实漂移',
+  );
+  check(
+    findDocsFactsErrors({
+      ...base,
+      development: development.replace('macOS 已纳入 CI', 'macOS 未在 CI 验证'),
+    }).some((e) => e.includes('macOS')),
+    '应检出 macOS CI 事实漂移',
+  );
+  check(
+    findDocsFactsErrors({ ...base, readme: readme.replace('compat-matrix', '未声明矩阵') }).some((e) =>
+      e.includes('compat-matrix'),
+    ),
+    '应检出 README 缺少兼容矩阵说明',
+  );
+  // workflow 步骤级事实（注入小型需求表，独立于真实工作流）
+  const stepRequirements = {
+    'ci.yml': {
+      'quality-and-tests': ['pnpm check', 'pnpm test:integration'],
+      'compat-matrix': ['actions/setup-node@v4', 'pnpm check'],
+    },
+  };
+  const stepYaml = [
+    'name: CI',
+    'jobs:',
+    '  quality-and-tests:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: 质量门禁',
+    '        run: pnpm check',
+    '      - name: API 集成测试',
+    '        run: pnpm test:integration',
+    '  compat-matrix:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: 安装 Node',
+    '        uses: actions/setup-node@v4',
+    '      - name: 兼容静态门禁',
+    '        run: |',
+    '          node -v',
+    '          pnpm check',
+    '',
+  ].join('\n');
+  const stepWorkflows = { 'ci.yml': stepYaml };
+  check(
+    findWorkflowStepErrors(stepWorkflows, stepRequirements).length === 0,
+    `步骤级正常样例应通过，实际：${JSON.stringify(findWorkflowStepErrors(stepWorkflows, stepRequirements))}`,
+  );
+  check(
+    findWorkflowStepErrors(
+      { 'ci.yml': stepYaml.replace('        run: pnpm test:integration', '        run: pnpm test:other') },
+      stepRequirements,
+    ).some((e) => e.includes('pnpm test:integration')),
+    '应检出缺失步骤命令',
+  );
+  check(
+    findWorkflowStepErrors(
+      { 'ci.yml': stepYaml.replace('  compat-matrix:', '  other-job:') },
+      stepRequirements,
+    ).some((e) => e.includes('compat-matrix')),
+    '应检出缺失 job（步骤级）',
+  );
+  check(
+    findWorkflowStepErrors({}, stepRequirements).some((e) => e.includes('ci.yml')),
+    '应检出缺失工作流文件（步骤级）',
+  );
   // 公开副本（无 docs/development.md）只校验 README 事实；仍需检出 README 侧漂移
   const publicBase = { ...base, development: '', publicMirror: true };
   check(
@@ -378,7 +623,7 @@ function selfTest() {
     }).some((e) => e.includes('React') && e.includes('技术栈')),
     '公开副本仍应检出 README 技术栈版本漂移',
   );
-  console.log('docs-facts 自测通过（版本/Node/技术栈版本/远端事实/workflow job/命令存在性/支持矩阵/公开副本降级）');
+  console.log('docs-facts 自测通过（版本/Node/技术栈版本/远端事实/workflow job 与关键步骤/命令存在性/支持矩阵/公开副本降级）');
 }
 
 function main() {
@@ -401,17 +646,20 @@ function main() {
     workflows[name] = fs.readFileSync(path.join(workflowsDir, name), 'utf8');
   }
   const releaseNotesExists = fs.existsSync(path.join(ROOT, 'docs', 'roadmap', `v${pkg.version}-release-notes.md`));
-  const errors = findDocsFactsErrors({
-    readme,
-    development,
-    pkg,
-    webPkg,
-    desktopPkg,
-    nvmrc,
-    workflows,
-    releaseNotesExists,
-    publicMirror,
-  });
+  const errors = [
+    ...findDocsFactsErrors({
+      readme,
+      development,
+      pkg,
+      webPkg,
+      desktopPkg,
+      nvmrc,
+      workflows,
+      releaseNotesExists,
+      publicMirror,
+    }),
+    ...findWorkflowStepErrors(workflows),
+  ];
   if (errors.length > 0) {
     console.error('docs-facts 门禁失败（ENG-08）：文档事实与仓库不一致');
     for (const error of errors) console.error(`  - ${error}`);
@@ -421,7 +669,7 @@ function main() {
   const jobCount = Object.values(workflows).reduce((sum, yaml) => sum + parseWorkflowJobs(yaml).length, 0);
   const scope = publicMirror
     ? `公开副本仅校验 README 事实（无 docs/development.md）`
-    : `远端分工事实 / ${Object.keys(workflows).length} 个 workflow、${jobCount} 个 job 已登记 / 支持矩阵已声明`;
+    : `远端分工事实 / ${Object.keys(workflows).length} 个 workflow、${jobCount} 个 job 已登记 / 关键步骤已校验 / 支持矩阵已声明`;
   console.log(
     `docs-facts check: PASS（README v${pkg.version} / Node ${String(nvmrc).trim()} / ` +
       `README 测试命令均存在 / 技术栈版本已对齐 package.json / ${scope}）`,
