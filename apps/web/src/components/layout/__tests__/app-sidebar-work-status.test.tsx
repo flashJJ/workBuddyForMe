@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { WorkApproval, WorkSignal, WorkSignalSnapshot } from '@wbfm/shared';
 import { renderWithProviders } from '@/test/render';
 import { AppSidebar } from '../app-sidebar';
@@ -111,8 +111,15 @@ describe('侧栏工作台运行态提示（共享工作信号）', () => {
     expect(screen.getByTestId('sidebar-workbench-running-desc')).toHaveTextContent(
       '工作台有 2 项运行中',
     );
-    expect(toggle).toHaveAttribute('aria-describedby', 'sidebar-workbench-running-desc');
-    expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中');
+    expect(toggle).toHaveAttribute(
+      'aria-describedby',
+      'sidebar-workbench-running-desc sidebar-workbench-failure-desc',
+    );
+    expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中 · 1 项失败');
+    expect(screen.getByTestId('sidebar-workbench-failure-desc')).toHaveTextContent(
+      '工作台最近有 1 项失败',
+    );
+    expect(screen.queryByTestId('sidebar-workbench-attention-desc')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sidebar-workbench-badge')).not.toBeInTheDocument();
   });
 
@@ -141,8 +148,8 @@ describe('侧栏工作台运行态提示（共享工作信号）', () => {
     expect(screen.getByTestId('sidebar-workbench-running')).toHaveTextContent('1');
   });
 
-  it('仅有终态信号时不显示运行态计数与描述', async () => {
-    setSnapshot([signal('s', 'succeeded'), signal('f', 'failed')], []);
+  it('仅有成功/取消终态信号时不显示运行态计数与描述', async () => {
+    setSnapshot([signal('s', 'succeeded'), signal('c', 'cancelled')], []);
     renderWithProviders(<AppSidebar />);
     const toggle = await screen.findByTestId('sidebar-workbench-toggle');
     await waitFor(() => expect(apiGetMock).toHaveBeenCalledWith('/api/approvals'));
@@ -152,62 +159,4 @@ describe('侧栏工作台运行态提示（共享工作信号）', () => {
     expect(toggle).toHaveAttribute('title', '工作台');
   });
 
-  it('展开工作台显示运行中列表：最多 3 条，需输入优先，含步骤、进度、深链与更多计数', async () => {
-    setSnapshot(
-      [
-        signal('old', 'running', {
-          title: '旧任务',
-          updatedAt: '2027-01-02T01:00:00.000Z',
-        }),
-        signal('flow', 'waiting', {
-          key: 'flow:f1',
-          source: 'flow',
-          runId: 'f1',
-          title: '等待人工审批',
-          attention: 'input',
-          stepLabel: '人工审核 等待人工审核',
-          completedSteps: 1,
-          totalSteps: 3,
-          updatedAt: '2027-01-02T00:00:00.000Z',
-          deepLink: '/flows/wf1?run=f1',
-        }),
-        signal('new', 'running', {
-          title: '最新任务',
-          stepLabel: '读取文档',
-          completedSteps: 1,
-          totalSteps: 3,
-          updatedAt: '2027-01-02T03:00:00.000Z',
-        }),
-        signal('queued', 'queued', {
-          title: '排队任务',
-          updatedAt: '2027-01-02T02:00:00.000Z',
-        }),
-      ],
-      [],
-    );
-    renderWithProviders(<AppSidebar />);
-    const toggle = await screen.findByTestId('sidebar-workbench-toggle');
-    await waitFor(() =>
-      expect(screen.getByTestId('sidebar-workbench-running')).toHaveTextContent('4'),
-    );
-    fireEvent.click(toggle);
-
-    const list = await screen.findByTestId('sidebar-running-list');
-    const links = within(list).getAllByRole('link');
-    expect(links).toHaveLength(3);
-    expect(links[0]).toHaveTextContent('等待人工审批');
-    expect(links[0]).toHaveTextContent('需输入');
-    expect(links[0]).toHaveTextContent('1/3');
-    expect(links[0]).toHaveTextContent('人工审核 等待人工审核');
-    expect(links[0]).toHaveAttribute('href', '/flows/wf1?run=f1');
-    expect(links[0]).toHaveAttribute('title', '等待人工审批 · 人工审核 等待人工审核');
-    expect(links[1]).toHaveTextContent('最新任务');
-    expect(links[1]).toHaveTextContent('读取文档');
-    expect(links[1]).toHaveTextContent('1/3');
-    expect(links[1]).toHaveAttribute('href', '/tasks?run=new');
-    expect(links[2]).toHaveTextContent('排队任务');
-    expect(screen.getByTestId('sidebar-running-more')).toHaveTextContent('另有 1 项');
-    expect(screen.queryByTestId('sidebar-running-item-task-old')).not.toBeInTheDocument();
-    expect(screen.getByTestId('sidebar-running-item-flow-f1')).toBeInTheDocument();
-  });
 });

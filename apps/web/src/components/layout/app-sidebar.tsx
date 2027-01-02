@@ -12,6 +12,7 @@ import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
 import { useWorkOverview } from '@/lib/hooks/use-work-overview';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { DemoModeBadge } from './demo-mode-badge';
+import { WorkbenchFailedList } from './workbench/workbench-failed-list';
 import { WorkbenchRunningList } from './workbench/workbench-running-list';
 import {
   PRIMARY_NAV_ITEMS,
@@ -29,19 +30,26 @@ export function AppSidebar() {
   const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
   const { data: readiness } = useCapabilityReadiness();
   const { count: pendingApprovalCount } = usePendingApprovals();
-  const { runningCount, runningSignals } = useWorkOverview();
+  const { runningCount, runningSignals, attentionCount, failedCount, failedSignals } =
+    useWorkOverview();
   const approvalBadgeText = pendingApprovalCount > 99 ? '99+' : String(pendingApprovalCount);
   const workbenchDescribedBy =
     [
       !workbenchOpen && pendingApprovalCount > 0 && 'sidebar-pending-approvals-desc',
       runningCount > 0 && 'sidebar-workbench-running-desc',
+      attentionCount > 0 && 'sidebar-workbench-attention-desc',
+      failedCount > 0 && 'sidebar-workbench-failure-desc',
     ]
       .filter(Boolean)
       .join(' ') || undefined;
-  const workbenchTitle =
-    runningCount > 0
-      ? `${t('nav.workbench')} · ${t('nav.workbenchRunning', { count: runningCount })}`
-      : t('nav.workbench');
+  const workbenchTitle = [
+    t('nav.workbench'),
+    runningCount > 0 ? t('nav.workbenchRunning', { count: runningCount }) : null,
+    attentionCount > 0 ? t('nav.workbenchNeedsInput', { count: attentionCount }) : null,
+    failedCount > 0 ? t('nav.workbenchFailed', { count: failedCount }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   React.useEffect(() => {
     setPetReady(Boolean(getPetBridge()));
@@ -138,6 +146,24 @@ export function AppSidebar() {
             {t('nav.workbenchRunningAria', { count: runningCount })}
           </span>
         )}
+        {attentionCount > 0 && (
+          <span
+            id="sidebar-workbench-attention-desc"
+            data-testid="sidebar-workbench-attention-desc"
+            className="sr-only"
+          >
+            {t('nav.workbenchAttentionAria', { count: attentionCount })}
+          </span>
+        )}
+        {failedCount > 0 && (
+          <span
+            id="sidebar-workbench-failure-desc"
+            data-testid="sidebar-workbench-failure-desc"
+            className="sr-only"
+          >
+            {t('nav.workbenchFailureAria', { count: failedCount })}
+          </span>
+        )}
         {PRIMARY_NAV_ITEMS.map(renderItem)}
 
         <button
@@ -172,9 +198,20 @@ export function AppSidebar() {
             <span
               data-testid="sidebar-workbench-running"
               aria-hidden="true"
-              className="flex items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary"
+              data-attention={attentionCount > 0 ? 'input' : undefined}
+              className={cn(
+                'flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                attentionCount > 0
+                  ? 'bg-warning-background text-warning'
+                  : 'bg-primary/15 text-primary',
+              )}
             >
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 animate-pulse rounded-full',
+                  attentionCount > 0 ? 'bg-warning' : 'bg-primary',
+                )}
+              />
               {runningCount}
             </span>
           )}
@@ -182,6 +219,7 @@ export function AppSidebar() {
         {workbenchOpen && (
           <div className="space-y-1" data-testid="sidebar-workbench-group">
             {runningSignals.length > 0 && <WorkbenchRunningList signals={runningSignals} />}
+            {failedSignals.length > 0 && <WorkbenchFailedList signals={failedSignals} />}
             {WORKBENCH_NAV_ITEMS.map(renderItem)}
           </div>
         )}

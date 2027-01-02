@@ -9,6 +9,11 @@ export const zhNav = {
   runningNow: '正在运行',
   runningMore: '另有 {count} 项',
   runningNeedsInput: '需输入',
+  recentFailures: '最近失败',
+  workbenchNeedsInput: '{count} 项需输入',
+  workbenchFailed: '{count} 项失败',
+  workbenchAttentionAria: '工作台有 {count} 项需输入',
+  workbenchFailureAria: '工作台最近有 {count} 项失败',
   theme: {
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',
@@ -43,6 +48,11 @@ export const enNav = {
   runningNow: 'Running now',
   runningMore: '{count} more',
   runningNeedsInput: 'Needs input',
+  recentFailures: 'Recent failures',
+  workbenchNeedsInput: '{count} need input',
+  workbenchFailed: '{count} failed',
+  workbenchAttentionAria: '{count} workbench items need input',
+  workbenchFailureAria: '{count} recent workbench failures',
   theme: {
     switchToLight: 'Switch to light mode',
     switchToDark: 'Switch to dark mode',

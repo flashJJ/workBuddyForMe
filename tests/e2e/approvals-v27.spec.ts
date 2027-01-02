@@ -372,7 +372,7 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.getByTestId('approval-expiry-e2e-exp-past')).toContainText('已过期 2 小时');
   });
 
-  test('工作台运行态提示：工作信号流中的运行中/排队信号在侧栏计数，终态不计入', async ({ page }) => {
+  test('工作台运行态提示：运行/排队计数、需输入/失败提醒与展开运行中/最近失败列表', async ({ page }) => {
     const baseSignal = {
       title: 'E2E 任务',
       activity: 'thinking',
@@ -425,6 +425,19 @@ test.describe('v2.7 工作信号与审批中心', () => {
           updatedAt: '2027-01-02T00:03:00.000Z',
           deepLink: '/tasks?run=e2e-done',
         },
+        {
+          ...baseSignal,
+          key: 'task:e2e-failed',
+          source: 'task',
+          runId: 'e2e-failed',
+          title: 'E2E 失败任务',
+          outcome: 'failed',
+          attention: 'none',
+          errorReason: '模型超时',
+          endedAt: '2027-01-02T00:04:00.000Z',
+          updatedAt: '2027-01-02T00:04:00.000Z',
+          deepLink: '/tasks?run=e2e-failed',
+        },
       ],
       approvals: [],
     };
@@ -442,8 +455,14 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.locator('#sidebar-workbench-running-desc')).toHaveText(
       '工作台有 2 项运行中',
     );
-    await expect(toggle).toHaveAttribute('aria-describedby', 'sidebar-workbench-running-desc');
-    await expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中');
+    await expect(page.locator('#sidebar-workbench-failure-desc')).toHaveText(
+      '工作台最近有 1 项失败',
+    );
+    await expect(toggle).toHaveAttribute(
+      'aria-describedby',
+      'sidebar-workbench-running-desc sidebar-workbench-failure-desc',
+    );
+    await expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中 · 1 项失败');
     await expect(toggle.getByTestId('sidebar-workbench-badge')).toHaveCount(0);
 
     // 展开工作台：运行中列表显示标题、步骤、进度与深链；最近更新的排队项在前
@@ -458,5 +477,13 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(links.nth(1)).toContainText('1/3');
     await expect(links.nth(1)).toContainText('读取文档');
     await expect(links.nth(1)).toHaveAttribute('href', '/tasks?run=e2e-running');
+
+    // 最近失败：失败终态不进运行数，但进入提醒与展开列表
+    const failedList = page.getByTestId('sidebar-failed-list');
+    await expect(failedList).toBeVisible();
+    const failedLink = failedList.getByTestId('sidebar-failed-item-task-e2e-failed');
+    await expect(failedLink).toContainText('E2E 失败任务');
+    await expect(failedLink).toContainText('模型超时');
+    await expect(failedLink).toHaveAttribute('href', '/tasks?run=e2e-failed');
   });
 });
