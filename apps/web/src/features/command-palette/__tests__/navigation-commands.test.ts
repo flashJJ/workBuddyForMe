@@ -36,3 +36,35 @@ describe('命令面板导航命令：审批中心（待审批提醒）', () => {
     );
   });
 });
+
+describe('命令面板导航覆盖全部侧栏入口', () => {
+  it('每个模块目标都有导航命令、文案与正确跳转路径', () => {
+    const navigate = vi.fn();
+    const commands = createNavigationAndCreateCommands({ t: makeT(), navigate });
+    const destinations: Array<[string, string, string]> = [
+      ['nav:chat', 'commandPalette.commands.navChat.label', '/chat'],
+      ['nav:knowledge', 'commandPalette.commands.navKnowledge.label', '/knowledge'],
+      ['nav:tasks', 'commandPalette.commands.navTasks.label', '/tasks'],
+      ['nav:reports', 'nav.reports.label', '/reports'],
+      ['nav:approvals', 'commandPalette.commands.navApprovals.label', '/approvals'],
+      ['nav:audit', 'nav.audit.label', '/audit'],
+      ['nav:plans', 'nav.plans.label', '/plans'],
+      ['nav:capabilities', 'nav.capabilities.label', '/capabilities'],
+      ['nav:flows', 'commandPalette.commands.navFlows.label', '/flows'],
+      ['nav:assistants', 'commandPalette.commands.navAssistants.label', '/assistants'],
+      ['nav:meetings', 'meeting.nav', '/meetings'],
+      ['nav:journal', 'nav.journal.label', '/journal'],
+      ['nav:settings', 'commandPalette.commands.navSettings.label', '/settings'],
+    ];
+    for (const [id, labelKey, href] of destinations) {
+      const command = commands.find((item) => item.id === id);
+      expect(command, id).toBeDefined();
+      expect(command?.group, id).toBe('navigation');
+      expect(command?.label, id).toBe(labelKey);
+      expect(command?.description, id).toBeTruthy();
+      navigate.mockClear();
+      command?.action({ navigate, close: vi.fn(), conversationId: null });
+      expect(navigate, id).toHaveBeenCalledWith(href);
+    }
+  });
+});

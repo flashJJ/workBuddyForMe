@@ -61,4 +61,30 @@ describe('命令面板最近会话快速切换（conv:open:<id>）', () => {
     expect(commandIconFor('help:shortcuts')).toBeDefined();
     expect(commandIconFor('unknown:command')).toBeUndefined();
   });
+
+  it('带助手/项目上下文时描述显示上下文并纳入关键词（项目优先于助手）', () => {
+    const navigate = vi.fn();
+    const commands = createRecentConversationCommands(
+      [
+        conversation({ id: 'c1', title: '项目会话', projectId: 'p1', assistantId: 'a1' }),
+        conversation({ id: 'c2', title: '助手会话', projectId: null, assistantId: 'a2' }),
+        conversation({ id: 'c3', title: '无上下文', projectId: null, assistantId: 'missing' }),
+      ],
+      t,
+      navigate,
+      8,
+      {
+        assistants: [
+          { id: 'a1', name: '项目助手' } as never,
+          { id: 'a2', name: '写作助手' } as never,
+        ],
+        projects: [{ id: 'p1', name: '星港项目' } as never],
+      },
+    );
+    expect(commands[0]?.description).toBe('星港项目 · commandPalette.commands.convRecent');
+    expect(commands[0]?.keywords).toEqual(expect.arrayContaining(['星港项目', '项目助手']));
+    expect(commands[1]?.description).toBe('写作助手 · commandPalette.commands.convRecent');
+    expect(commands[1]?.keywords).toEqual(expect.arrayContaining(['写作助手']));
+    expect(commands[2]?.description).toBe('commandPalette.commands.convRecent');
+  });
 });

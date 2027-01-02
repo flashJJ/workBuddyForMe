@@ -38,6 +38,14 @@ export function createNavigationAndCreateCommands(params: {
         action: () => navigate('/tasks'),
       },
       {
+        id: 'nav:reports',
+        label: t('nav.reports.label'),
+        description: t('nav.reports.description'),
+        group: 'navigation',
+        keywords: ['report', 'reports', '报告', '运行报告', '成功率'],
+        action: () => navigate('/reports'),
+      },
+      {
         id: 'nav:approvals',
         label: t(`${ck}.navApprovals.label`),
         description:
@@ -47,6 +55,30 @@ export function createNavigationAndCreateCommands(params: {
         group: 'navigation',
         keywords: ['approval', 'approvals', '审批', '待审批', 'approve'],
         action: () => navigate('/approvals'),
+      },
+      {
+        id: 'nav:audit',
+        label: t('nav.audit.label'),
+        description: t('nav.audit.description'),
+        group: 'navigation',
+        keywords: ['audit', '审计', '账本', '哈希链'],
+        action: () => navigate('/audit'),
+      },
+      {
+        id: 'nav:plans',
+        label: t('nav.plans.label'),
+        description: t('nav.plans.description'),
+        group: 'navigation',
+        keywords: ['plan', 'plans', '计划', '待办', 'goal'],
+        action: () => navigate('/plans'),
+      },
+      {
+        id: 'nav:capabilities',
+        label: t('nav.capabilities.label'),
+        description: t('nav.capabilities.description'),
+        group: 'navigation',
+        keywords: ['capability', 'capabilities', '能力包', '安装', '权限'],
+        action: () => navigate('/capabilities'),
       },
       {
         id: 'nav:flows',
@@ -63,6 +95,22 @@ export function createNavigationAndCreateCommands(params: {
         group: 'navigation',
         keywords: ['assistant', '助手', '智能体'],
         action: () => navigate('/assistants'),
+      },
+      {
+        id: 'nav:meetings',
+        label: t('meeting.nav'),
+        description: t('meeting.subtitle'),
+        group: 'navigation',
+        keywords: ['meeting', 'meetings', '会议', '多智能体', '圆桌'],
+        action: () => navigate('/meetings'),
+      },
+      {
+        id: 'nav:journal',
+        label: t('nav.journal.label'),
+        description: t('nav.journal.description'),
+        group: 'navigation',
+        keywords: ['journal', '回顾', '日常回顾', '日记'],
+        action: () => navigate('/journal'),
       },
       ...createPetCommands(t),
       {

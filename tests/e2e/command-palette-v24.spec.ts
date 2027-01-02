@@ -25,7 +25,20 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('command-input')).toBeVisible();
 
-    for (const id of ['nav:tasks', 'nav:flows', 'kb:new', 'flow:new', 'assistant:new', 'card:new']) {
+    for (const id of [
+      'nav:tasks',
+      'nav:reports',
+      'nav:audit',
+      'nav:plans',
+      'nav:capabilities',
+      'nav:meetings',
+      'nav:journal',
+      'nav:flows',
+      'kb:new',
+      'flow:new',
+      'assistant:new',
+      'card:new',
+    ]) {
       await expect(page.getByTestId(`command-item-${id}`)).toBeVisible();
     }
   });
@@ -131,6 +144,7 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
       const item = page.getByTestId(`command-item-conv:open:${conversationId}`);
       await expect(item).toContainText('快速切换目标会话');
       await expect(item).toContainText('最近会话');
+      await expect(item).toContainText('E2E 快速切换助手');
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/chat\\?conversation=${conversationId}`));
     } finally {

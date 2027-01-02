@@ -14,9 +14,10 @@ describe('帮助中心 HelpCenterPanel（v1.2 M5）', () => {
       const article = screen.getByTestId(`help-item-${item.id}`);
       expect(article).toHaveAttribute('id', item.id);
       // 动态 import（react-markdown + rehype-highlight）在并行测试负载下可能超过默认 1s；
-      // 2027-01-02 全量并行首跑曾出现一次 >5s 超时（单跑 0.8s、复跑全量通过），放宽到 10s 防抖。
+      // 2027-01-02 全量并行时先后出现 >5s 与 >10s 的首个 chunk 慢加载（单跑 0.8s、复跑全量通过），
+      // 放宽到 30s：正常仍毫秒级返回，仅在极端负载下避免误报。
       await waitFor(() => expect(article.querySelector('.markdown-body')).toBeInTheDocument(), {
-        timeout: 10_000,
+        timeout: 30_000,
       });
     }
   });

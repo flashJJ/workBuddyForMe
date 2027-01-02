@@ -6,10 +6,7 @@ import { filterCommands, type Command, type CommandGroup } from '@wbfm/shared/co
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import {
-  formatBindingHint,
-  type ShortcutActionId,
-} from '@/lib/shortcuts/shortcut-bindings';
+import { commandShortcutHint } from '@/lib/shortcuts/command-shortcut-hints';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 import { commandIconFor, useCommands } from './use-commands';
 import { readRecentCommands, recordRecentCommand } from './recent-commands';
@@ -37,14 +34,6 @@ interface CommandPaletteProps {
  * 基于 Radix Dialog 实现，无外部聚焦陷阱依赖（手动管理 input 与 list 焦点）。
  */
 const LISTBOX_ID = 'command-palette-listbox';
-
-/** 支持键盘直达的命令：在行尾显示当前实际绑定（随自定义实时变化） */
-const COMMAND_SHORTCUT_ACTIONS: Partial<Record<string, ShortcutActionId>> = {
-  'help:shortcuts': 'shortcutsOverlay',
-  'help:search': 'globalSearch',
-  'conv:search': 'globalSearch',
-  'conv:new': 'newConversation',
-};
 
 export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteProps) {
   const { t } = useI18n();
@@ -124,10 +113,7 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
     const globalIndex = flat.indexOf(cmd);
     const active = globalIndex === activeIndex;
     const Icon = commandIconFor(cmd.id);
-    const shortcutAction = COMMAND_SHORTCUT_ACTIONS[cmd.id];
-    const shortcutHint = shortcutAction
-      ? formatBindingHint(bindings[shortcutAction], isMac)
-      : null;
+    const shortcutHint = commandShortcutHint(cmd.id, bindings, isMac);
     return (
       <button
         key={cmd.id}

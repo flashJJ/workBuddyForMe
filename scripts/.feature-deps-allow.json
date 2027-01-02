@@ -26,7 +26,7 @@
       "shortcuts",
       "voice"
     ],
-    "command-palette": ["global-search", "pet", "shortcuts"],
+    "command-palette": ["global-search", "pet", "projects", "shortcuts"],
     "events": ["avatar", "interaction", "pet", "voice"],
     "flow-editor": ["flow-execution"],
     "flow-execution": ["agent-collab", "chat", "context-snapshots", "flow-editor"],
@@ -69,7 +69,7 @@
     "capabilities": "外部代理面板历史复用 settings/subagent 子域，待后续迁移",
     "capability-center": "能力就绪检查读取桌宠桥；离线语音卡片复用语音运行时",
     "chat": "会话工作台跨域装配：分支横幅、项目上下文、运行图/任务抽屉、全局检索、引用文档预览、能力引导、自我语音陪伴与快捷键提示；以及既有触发、语音、形象、计划、提醒与协作卡",
-    "command-palette": "命令面板聚合全局检索、桌宠指令与快捷键帮助入口",
+    "command-palette": "命令面板聚合全局检索、桌宠指令、快捷键帮助入口与项目上下文（最近会话描述显示项目名）；2027-01-02 评审",
     "events": "剧情演出驱动表情、互动、桌宠与语音",
     "flow-editor": "编辑器内嵌运行观察面板",
     "flow-execution": "运行态复用画布/配置、消息展示、协作卡与上下文快照面板",

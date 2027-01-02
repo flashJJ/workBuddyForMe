@@ -1,28 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import {
-  MessageSquarePlus,
-  MessageSquare,
-  Bot,
-  Library,
-  Settings,
-  Download,
-  RefreshCw,
-  Search,
-  ClipboardList,
-  Workflow,
-  FileText,
-  Keyboard,
-  SlidersHorizontal,
-  ShieldAlert,
-  type LucideIcon,
-} from 'lucide-react';
 import type { Command } from '@wbfm/shared/command';
-import type { Conversation } from '@wbfm/shared/types';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useConversationMutations, useConversations } from '@/lib/hooks/chat';
 import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
+import { useProjects } from '@/features/projects';
+import { createRecentConversationCommands } from '@/lib/commands/command-catalog';
 import { createHelpCommands } from './help-commands';
 import { openGlobalSearch } from '@/features/global-search';
 import { createNavigationAndCreateCommands } from './navigation-commands';
@@ -52,6 +36,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
     limit: 50,
     includeArchived: false,
   });
+  const { data: projects } = useProjects({ includeArchived: false });
 
   return React.useMemo<Command[]>(() => {
     const firstAssistantId = assistants?.[0]?.id;
@@ -129,7 +114,10 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
           window.open(API.exportSession('chat', convId), '_blank');
         },
       },
-      ...createRecentConversationCommands(recentConversations ?? [], t, navigate),
+      ...createRecentConversationCommands(recentConversations ?? [], t, navigate, 8, {
+        assistants: assistants ?? [],
+        projects: projects ?? [],
+      }),
 
       // ── 助手 ──
       {
@@ -183,6 +171,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
     assistants,
     conversationMutations,
     recentConversations,
+    projects,
     navigate,
     close,
     toast,
@@ -191,55 +180,9 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
   ]);
 }
 
-/**
- * 最近会话快速切换命令（2027-01-02）：把会话列表映射为 `conv:open:<id>` 命令，
- * 标题即命令 label（可直接按标题模糊搜索），置顶/最近由列表顺序与描述区分，点击进入 `/chat?conversation=` 深链。
- */
-export function createRecentConversationCommands(
-  conversations: Conversation[],
-  t: ReturnType<typeof useI18n>['t'],
-  navigate: (href: string) => void,
-  limit = 8,
-): Command[] {
-  const ck = 'commandPalette.commands';
-  return conversations.slice(0, limit).map((conversation) => ({
-    id: `conv:open:${conversation.id}`,
-    label: conversation.title || t(`${ck}.convUntitled`),
-    description: conversation.pinned
-      ? t(`${ck}.convPinned`)
-      : t(`${ck}.convRecent`),
-    group: 'conversation',
-    keywords: ['conversation', 'chat', '会话', '对话', '切换', '最近'],
-    action: () => navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`),
-  }));
-}
-
-/** 命令图标解析：动态会话命令回退到会话图标，其余按静态映射 */
-export function commandIconFor(id: string): LucideIcon | undefined {
-  if (COMMAND_ICONS[id]) return COMMAND_ICONS[id];
-  return id.startsWith('conv:open:') ? MessageSquare : undefined;
-}
-
-/** 命令图标映射（按 id 取，用于面板渲染） */
-export const COMMAND_ICONS: Record<string, LucideIcon> = {
-  'nav:chat': MessageSquarePlus,
-  'nav:tasks': ClipboardList,
-  'nav:approvals': ShieldAlert,
-  'nav:flows': Workflow,
-  'nav:knowledge': Library,
-  'nav:assistants': Bot,
-  'nav:settings': Settings,
-  'kb:new': Library,
-  'flow:new': Workflow,
-  'assistant:new': Bot,
-  'card:new': FileText,
-  'help:shortcuts': Keyboard,
-  'help:shortcuts-customize': SlidersHorizontal,
-  'conv:new': MessageSquarePlus,
-  'conv:search': Search,
-  'conv:export': Download,
-  'asst:switch': Bot,
-  'set:providers': Settings,
-  'set:theme': Settings,
-  'upd:check': RefreshCw,
-};
+/** 命令目录（最近会话命令 + 图标映射）迁至 `lib/commands/command-catalog.ts` 保持本文件精简；此处保留 re-export 兼容既有调用/测试。 */
+export {
+  COMMAND_ICONS,
+  commandIconFor,
+  createRecentConversationCommands,
+} from '@/lib/commands/command-catalog';
