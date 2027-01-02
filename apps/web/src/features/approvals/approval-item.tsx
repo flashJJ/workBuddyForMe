@@ -5,20 +5,36 @@ import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import {
+  APPROVAL_EXPIRY_RELATIVE_KEYS,
+  describeApprovalExpiry,
+  formatApprovalExpiryTime,
+} from './approval-expiry';
 import { APPROVAL_SOURCE_LABEL_KEYS } from './approval-list-model';
 
 /** 单条待审批卡片（2027-01-02 自 approvals-page 拆出，保持页面与工具栏精简） */
 export function ApprovalItem({
   approval,
   resolving,
+  nowMs,
   onResolve,
 }: {
   approval: WorkApproval;
   resolving: boolean;
+  nowMs: number;
   onResolve: (approval: WorkApproval, action: 'allow' | 'deny') => void | Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
+  const expiry = describeApprovalExpiry(approval.expiresAt, nowMs);
+  const expiryRelative = expiry.relative
+    ? t(
+        APPROVAL_EXPIRY_RELATIVE_KEYS[expiry.relative.expired ? 'ago' : 'remaining'][
+          expiry.relative.unit
+        ],
+        { count: expiry.relative.count },
+      )
+    : null;
   return (
     <li
       className="space-y-2 rounded-lg border bg-ui-card p-4"
@@ -59,9 +75,28 @@ export function ApprovalItem({
           {t('approvals.scope')}：{approval.scopeSummary}
         </p>
       )}
-      {approval.expiresAt && (
-        <p className="text-xs text-muted-foreground">
-          {t('approvals.expiresAt')}：{approval.expiresAt}
+      {expiry.status !== 'none' && (
+        <p
+          className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          data-testid={`approval-expiry-${approval.id}`}
+        >
+          <span>
+            {t('approvals.expiresAt')}：
+            {expiry.absoluteMs != null
+              ? formatApprovalExpiryTime(expiry.absoluteMs, locale)
+              : approval.expiresAt}
+          </span>
+          {expiryRelative && <span className="text-[11px]">{expiryRelative}</span>}
+          {expiry.status === 'soon' && (
+            <Badge variant="warning" size="sm" data-testid={`approval-expiring-badge-${approval.id}`}>
+              {t('approvals.expiringSoon')}
+            </Badge>
+          )}
+          {expiry.status === 'expired' && (
+            <Badge variant="danger" size="sm" data-testid={`approval-expired-badge-${approval.id}`}>
+              {t('approvals.expired')}
+            </Badge>
+          )}
         </p>
       )}
       {approval.irreversibleHint && (

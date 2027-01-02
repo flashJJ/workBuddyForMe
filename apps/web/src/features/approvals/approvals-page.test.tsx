@@ -160,4 +160,41 @@ describe('审批中心：待审批计数与来源筛选（2027-01-02）', () => 
       'approval-a-delta',
     ]);
   });
+
+  it('到期提示：临期/过期徽标、本地化时间与相对倒计时、页头汇总与非法时间回退', async () => {
+    const now = Date.now();
+    const soon = approval('a-soon', 'tool', '即将到期审批', {
+      expiresAt: new Date(now + 45 * 60_000 + 50_000).toISOString(),
+    });
+    const later = approval('a-later', 'flow', '稍后到期审批', {
+      expiresAt: new Date(now + 5 * 3_600_000 + 30 * 60_000 + 50_000).toISOString(),
+    });
+    const expired = approval('a-expired', 'desktop', '已过期审批', {
+      expiresAt: new Date(now - 2 * 3_600_000 - 50_000).toISOString(),
+    });
+    const invalid = approval('a-invalid', 'subagent', '无效有效期审批', {
+      expiresAt: 'not-a-date',
+    });
+    api.apiGet.mockResolvedValueOnce({ approvals: [soon, later, expired, invalid] });
+    renderWithProviders(<ApprovalsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('approvals-count')).toHaveTextContent('4 项待审批'),
+    );
+    expect(screen.getByTestId('approvals-expiring-count')).toHaveTextContent('1 项即将到期');
+    expect(screen.getByTestId('approvals-expired-count')).toHaveTextContent('1 项已过期');
+
+    const soonRow = screen.getByTestId('approval-expiry-a-soon');
+    expect(soonRow).toHaveTextContent('有效期至：');
+    expect(soonRow).toHaveTextContent(/剩余 45 分钟/);
+    expect(soonRow).not.toHaveTextContent(soon.expiresAt!);
+    expect(screen.getByTestId('approval-expiring-badge-a-soon')).toHaveTextContent('即将到期');
+    expect(screen.queryByTestId('approval-expiring-badge-a-later')).not.toBeInTheDocument();
+    expect(screen.getByTestId('approval-expiry-a-later')).toHaveTextContent('剩余 5 小时');
+    expect(screen.getByTestId('approval-expired-badge-a-expired')).toHaveTextContent('已过期');
+    expect(screen.getByTestId('approval-expiry-a-expired')).toHaveTextContent('已过期 2 小时');
+    expect(screen.getByTestId('approval-expiry-a-invalid')).toHaveTextContent('not-a-date');
+    expect(screen.queryByTestId('approval-expiring-badge-a-invalid')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('approval-expired-badge-a-invalid')).not.toBeInTheDocument();
+  });
 });

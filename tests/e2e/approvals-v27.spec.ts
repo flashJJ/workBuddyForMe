@@ -301,6 +301,77 @@ test.describe('v2.7 工作信号与审批中心', () => {
     ]);
   });
 
+  test('审批到期提示：即将到期/已过期徽标、本地化时间与相对倒计时、页头汇总', async ({ page }) => {
+    const now = Date.now();
+    const base = {
+      tool: null,
+      permission: null,
+      argsSummary: null,
+      runId: null,
+      conversationId: null,
+      createdAt: '2027-01-02T00:00:00.000Z',
+      deepLink: '/approvals',
+    };
+    const approvals = [
+      {
+        ...base,
+        id: 'e2e-exp-soon',
+        source: 'tool',
+        title: '即将到期审批',
+        expiresAt: new Date(now + 45 * 60_000 + 50_000).toISOString(),
+      },
+      {
+        ...base,
+        id: 'e2e-exp-later',
+        source: 'flow',
+        title: '稍后到期审批',
+        expiresAt: new Date(now + 5 * 3_600_000 + 30 * 60_000 + 50_000).toISOString(),
+      },
+      {
+        ...base,
+        id: 'e2e-exp-past',
+        source: 'desktop',
+        title: '已过期审批',
+        expiresAt: new Date(now - 2 * 3_600_000 - 50_000).toISOString(),
+      },
+    ];
+    await page.route('**/api/approvals', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { approvals } }),
+      });
+    });
+    await page.route('**/api/work-signals/stream', async (route) => {
+      const snapshot = {
+        seq: 1,
+        generatedAt: '2027-01-02T00:00:00.000Z',
+        signals: [],
+        approvals,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
+    await page.goto('/approvals');
+    await skipOnboardingIfShown(page);
+    await expect(page.getByTestId('approvals-count')).toHaveText('3 项待审批');
+    await expect(page.getByTestId('approvals-expiring-count')).toHaveText('1 项即将到期');
+    await expect(page.getByTestId('approvals-expired-count')).toHaveText('1 项已过期');
+
+    const soonRow = page.getByTestId('approval-expiry-e2e-exp-soon');
+    await expect(soonRow).toContainText('有效期至：');
+    await expect(soonRow).toContainText('剩余 45 分钟');
+    await expect(soonRow).not.toContainText(approvals[0]!.expiresAt);
+    await expect(page.getByTestId('approval-expiring-badge-e2e-exp-soon')).toHaveText('即将到期');
+    await expect(page.getByTestId('approval-expiring-badge-e2e-exp-later')).toHaveCount(0);
+    await expect(page.getByTestId('approval-expiry-e2e-exp-later')).toContainText('剩余 5 小时');
+    await expect(page.getByTestId('approval-expired-badge-e2e-exp-past')).toHaveText('已过期');
+    await expect(page.getByTestId('approval-expiry-e2e-exp-past')).toContainText('已过期 2 小时');
+  });
+
   test('工作台运行态提示：工作信号流中的运行中/排队信号在侧栏计数，终态不计入', async ({ page }) => {
     const baseSignal = {
       title: 'E2E 任务',

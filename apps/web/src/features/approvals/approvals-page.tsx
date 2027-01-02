@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
+import { countApprovalExpiries } from './approval-expiry';
 import { ApprovalItem } from './approval-item';
 import {
   APPROVAL_SOURCE_LABEL_KEYS,
@@ -42,6 +43,7 @@ export function ApprovalsPage() {
   const [sourceFilter, setSourceFilter] = React.useState<ApprovalSourceFilterValue>('all');
   const [search, setSearch] = React.useState('');
   const [sort, setSort] = React.useState<ApprovalSort>('default');
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
 
   const query = useQuery({
     queryKey: QUERY_KEYS.approvals,
@@ -89,6 +91,18 @@ export function ApprovalsPage() {
     if (sourceFilter !== 'all' && !sourceCounts[sourceFilter]) setSourceFilter('all');
   }, [sourceCounts, sourceFilter]);
 
+  // 到期倒计时：仅当存在有效期字段时每 30 秒刷新一次 nowMs
+  React.useEffect(() => {
+    if (!approvals.some((approval) => approval.expiresAt)) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [approvals]);
+
+  const expirySummary = React.useMemo(
+    () => countApprovalExpiries(approvals, nowMs),
+    [approvals, nowMs],
+  );
+
   const clearFilters = () => {
     setSourceFilter('all');
     setSearch('');
@@ -103,10 +117,20 @@ export function ApprovalsPage() {
           title={t('approvals.title')}
           description={t('approvals.description')}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {query.data && (
                 <Badge variant="warning" data-testid="approvals-count">
                   {t('approvals.count', { count: approvals.length })}
+                </Badge>
+              )}
+              {expirySummary.expired > 0 && (
+                <Badge variant="danger" data-testid="approvals-expired-count">
+                  {t('approvals.expiredCount', { count: expirySummary.expired })}
+                </Badge>
+              )}
+              {expirySummary.soon > 0 && (
+                <Badge variant="warning" data-testid="approvals-expiring-count">
+                  {t('approvals.expiringCount', { count: expirySummary.soon })}
                 </Badge>
               )}
               <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
@@ -163,6 +187,7 @@ export function ApprovalsPage() {
                   key={approval.id}
                   approval={approval}
                   resolving={resolvingId === approval.id}
+                  nowMs={nowMs}
                   onResolve={handle}
                 />
               ))}
