@@ -3,6 +3,7 @@
 import * as React from 'react';
 import type { Conversation } from '@wbfm/shared/types';
 import { apiPost } from '@/lib/api/client';
+import { useI18n } from '@/lib/i18n/use-i18n';
 
 export interface PetChatRoomState {
   conversation: Conversation | null;
@@ -20,6 +21,7 @@ export function usePetChatRoom(input: {
   assistantId: string;
   enabled: boolean;
 }): PetChatRoomState {
+  const { t } = useI18n();
   const [conversation, setConversation] = React.useState<Conversation | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -42,7 +44,7 @@ export function usePetChatRoom(input: {
       .catch((reason: unknown) => {
         if (cancelled) return;
         requestedFor.current = '';
-        setError(reason instanceof Error ? reason.message : '私聊创建失败');
+        setError(reason instanceof Error ? reason.message : t('chat.petMode.createFailed'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -50,7 +52,7 @@ export function usePetChatRoom(input: {
     return () => {
       cancelled = true;
     };
-  }, [input.enabled, input.assistantId]);
+  }, [input.enabled, input.assistantId, t]);
 
   return { conversation, loading, error };
 }

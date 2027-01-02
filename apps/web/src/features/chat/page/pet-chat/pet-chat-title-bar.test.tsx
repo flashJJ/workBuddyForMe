@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PetChatWindowState, WbfmPetChatWindowBridge } from '@wbfm/shared/pet';
+import { renderWithProviders } from '@/test/render';
 import { PetChatTitleBar } from './pet-chat-title-bar';
 
 const STATE: PetChatWindowState = {
@@ -35,13 +36,14 @@ function bridgeV65(): WbfmPetChatWindowBridge {
 
 describe('v6.4 M1：私聊窗标题栏', () => {
   it('没有 preload 桥时不渲染（普通浏览器回落 ChatHeader）', () => {
-    const { container } = render(<PetChatTitleBar bridge={null} />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithProviders(<PetChatTitleBar bridge={null} />);
+    expect(screen.queryByTestId('pet-chat-title-bar')).toBeNull();
+    expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
   it('三个按钮分别调用最小化/关闭/回工作台', async () => {
     const api = bridge();
-    render(<PetChatTitleBar bridge={api} />);
+    renderWithProviders(<PetChatTitleBar bridge={api} />);
     expect(screen.getByText('和她说')).toBeTruthy();
 
     await userEvent.click(screen.getByTestId('pet-chat-title-minimize'));
@@ -55,7 +57,7 @@ describe('v6.4 M1：私聊窗标题栏', () => {
   });
 
   it('旧桌面端没有状态桥时隐藏置顶/重置按钮', () => {
-    render(<PetChatTitleBar bridge={bridge()} />);
+    renderWithProviders(<PetChatTitleBar bridge={bridge()} />);
     expect(screen.queryByTestId('pet-chat-title-pin')).toBeNull();
     expect(screen.queryByTestId('pet-chat-title-reset')).toBeNull();
     expect(screen.queryByTestId('pet-chat-title-mute')).toBeNull();
@@ -64,7 +66,7 @@ describe('v6.4 M1：私聊窗标题栏', () => {
   it('v6.5 M3：静音按钮反映状态并在点按时回调', async () => {
     const api = bridgeV65();
     const onToggleMuted = vi.fn();
-    const { rerender } = render(
+    const { rerender } = renderWithProviders(
       <PetChatTitleBar bridge={api} muted={false} onToggleMuted={onToggleMuted} />,
     );
     const button = screen.getByTestId('pet-chat-title-mute');
@@ -84,7 +86,7 @@ describe('v6.5 M2：驻留按钮', () => {
   it('挂载后同步已保存的置顶状态', async () => {
     const api = bridgeV65();
     vi.mocked(api.getState!).mockResolvedValue({ ...STATE, pinned: true });
-    render(<PetChatTitleBar bridge={api} />);
+    renderWithProviders(<PetChatTitleBar bridge={api} />);
     await waitFor(() => {
       expect(screen.getByTestId('pet-chat-title-pin').getAttribute('aria-pressed')).toBe('true');
     });
@@ -92,7 +94,7 @@ describe('v6.5 M2：驻留按钮', () => {
 
   it('点置顶调用 setPinned 并采用返回状态；点重置调用 resetPosition', async () => {
     const api = bridgeV65();
-    render(<PetChatTitleBar bridge={api} />);
+    renderWithProviders(<PetChatTitleBar bridge={api} />);
 
     await userEvent.click(screen.getByTestId('pet-chat-title-pin'));
     expect(api.setPinned).toHaveBeenCalledWith(true);

@@ -75,8 +75,8 @@ export function HeaderActions({
         variant="ghost"
         size="icon"
         className="h-8 w-8"
-        aria-label="导演台"
-        title="导演台"
+        aria-label={t('chat.directorAria')}
+        title={t('chat.directorAria')}
         data-testid="chat-director-open"
         onClick={onOpenDirector}
       >

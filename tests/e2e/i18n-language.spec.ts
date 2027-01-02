@@ -64,6 +64,21 @@ test.describe('i18n 语言切换（v1.2 M4）', () => {
     // （实测 flaky：首跑 120s 找不到 #language-preference、重试通过）
     await revealSettingsSection(page, 'base');
 
+    // UX-03：英文态陪伴主路径（私聊顶栏）——标题/导演台/回到工作台无硬编码中文
+    await page.goto('/chat?pet=1');
+    await waitForHydrated(page);
+    const petHeader = page.getByTestId('chat-pet-header');
+    await expect(petHeader).toBeVisible();
+    await expect(petHeader.getByText('Chat with her')).toBeVisible();
+    await expect(petHeader.getByText('Private chat · just the two of you')).toBeVisible();
+    await expect(petHeader.getByRole('button', { name: 'Director' })).toBeVisible();
+    await expect(petHeader.getByRole('button', { name: 'Back to workbench' })).toBeVisible();
+    expect(await petHeader.innerText()).not.toMatch(/[\u4e00-\u9fff]/);
+
+    await page.goto('/settings');
+    await waitForHydrated(page);
+    await revealSettingsSection(page, 'base');
+
     // 切回中文
     await chooseOption(page, page.locator('#language-preference'), '简体中文');
     await expect(page.getByRole('link', { name: '对话', exact: true })).toBeVisible();

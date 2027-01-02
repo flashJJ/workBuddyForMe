@@ -10,6 +10,15 @@ export const zhChat = {
   /** 助手名为空时的兜底称呼 */
   defaultAssistantName: '助手',
   currentAssistant: '当前助手',
+  directorAria: '导演台',
+  opsModeSummary: '指挥模式 · 配置代办（写入先预览确认；不继承工作知识库/记忆/技能/项目）',
+  petMode: {
+    title: '和她说',
+    subtitle: '私聊 · 只有你们',
+    backToWorkbench: '回到工作台',
+    placeholder: '和她说点悄悄话…',
+    createFailed: '私聊创建失败',
+  },
   switchAssistantAria: '切换助手',
   switchAssistantNotice: '已切换助手。原助手「{name}」的任务仍保留在原会话与角色名下，切回即可继续或停止。',
   localPrivateStreaming: '本地私有 · 流式输出',
@@ -132,6 +141,16 @@ export const enChat = {
   newConversationTitle: 'New chat',
   defaultAssistantName: 'Assistant',
   currentAssistant: 'Current assistant',
+  directorAria: 'Director',
+  opsModeSummary:
+    'Command mode · Ops agent (writes are previewed first; no work knowledge base, memory, skills or project inherited)',
+  petMode: {
+    title: 'Chat with her',
+    subtitle: 'Private chat · just the two of you',
+    backToWorkbench: 'Back to workbench',
+    placeholder: 'Tell her something private…',
+    createFailed: 'Could not start the private chat',
+  },
   switchAssistantAria: 'Switch assistant',
   switchAssistantNotice:
     'Switched assistant. Tasks from “{name}” stay in their original conversations under that assistant — switch back to continue or stop them.',

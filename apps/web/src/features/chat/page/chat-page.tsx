@@ -233,7 +233,7 @@ export function ChatPage({
               visionEnabled={!petMode && visionEnabled && !taskMode}
               taskMode={!petMode && taskMode}
               onTaskModeChange={petMode ? undefined : setTaskMode}
-              placeholder={petMode ? '和她说点悄悄话…' : currentConversation?.kind === 'ops' ? t('opsMode.placeholder') : undefined}
+              placeholder={petMode ? t('chat.petMode.placeholder') : currentConversation?.kind === 'ops' ? t('opsMode.placeholder') : undefined}
               draft={draft}
               onDraftChange={setDraft}
               focusToken={composerFocus}

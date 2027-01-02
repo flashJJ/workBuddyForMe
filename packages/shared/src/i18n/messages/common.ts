@@ -97,6 +97,11 @@ export const zhCommon = {
     unknownRenderError: '发生未知渲染错误',
     unknownError: '发生未知错误',
   },
+  forbidden: {
+    title: '无权访问（403）',
+    description: 'OBS 地址中的 token 无效或已轮换，请在设置页复制最新地址。',
+    openSettings: '打开设置',
+  },
   language: {
     label: '语言',
     zhCN: '简体中文',
@@ -197,6 +202,12 @@ export const enCommon = {
     title: 'Something went wrong',
     unknownRenderError: 'An unknown rendering error occurred',
     unknownError: 'An unknown error occurred',
+  },
+  forbidden: {
+    title: 'Access denied (403)',
+    description:
+      'The token in the OBS URL is invalid or has been rotated. Copy the latest URL from Settings.',
+    openSettings: 'Open Settings',
   },
   language: {
     label: 'Language',

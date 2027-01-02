@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { CheckCircle2, Info, XCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/use-i18n';
 
 type ToastVariant = 'success' | 'error' | 'info';
 
@@ -36,6 +37,7 @@ const VARIANT_ICON = {
 let nextId = 1;
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   // 跟踪自动关闭定时器：卸载（含测试环境销毁）时全部取消，避免 teardown 后 setState
   const timersRef = React.useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -102,7 +104,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <span className="flex-1 break-words">{toast.message}</span>
               <button
                 type="button"
-                aria-label="关闭通知"
+                aria-label={t('toast.dismiss')}
                 onClick={() => dismiss(toast.id)}
                 className="text-muted-foreground hover:text-foreground"
               >

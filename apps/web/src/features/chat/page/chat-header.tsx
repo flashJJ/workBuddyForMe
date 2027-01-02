@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Clapperboard } from 'lucide-react';
 import type { Assistant, Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/use-i18n';
 import type { ProjectContextSummary } from '@/features/projects';
 import { AssistantSwitcher } from '../sidebar/assistant-switcher';
 import { BranchOriginBanner } from '@/features/branch';
@@ -51,6 +52,7 @@ export function ChatHeader({
   onEditProject,
   onMoveProject,
 }: Props) {
+  const { t } = useI18n();
   if (petMode) {
     return (
       <header
@@ -58,8 +60,10 @@ export function ChatHeader({
         data-testid="chat-pet-header"
       >
         <div className="min-w-0">
-          <p className="text-sm font-medium">和她说</p>
-          <p className="truncate text-[11px] text-muted-foreground">私聊 · 只有你们</p>
+          <p className="text-sm font-medium">{t('chat.petMode.title')}</p>
+          <p className="truncate text-[11px] text-muted-foreground">
+            {t('chat.petMode.subtitle')}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button
@@ -67,8 +71,8 @@ export function ChatHeader({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label="导演台"
-            title="导演台"
+            aria-label={t('chat.directorAria')}
+            title={t('chat.directorAria')}
             data-testid="chat-pet-director"
             onClick={onOpenDirector}
           >
@@ -81,7 +85,7 @@ export function ChatHeader({
             onClick={onExitPetChat}
             data-testid="chat-pet-exit"
           >
-            回到工作台
+            {t('chat.petMode.backToWorkbench')}
           </Button>
         </div>
       </header>
@@ -95,7 +99,7 @@ export function ChatHeader({
           className="text-[11px] text-muted-foreground"
           data-testid="chat-ops-mode-summary"
         >
-          指挥模式 · 配置代办（写入先预览确认；不继承工作知识库/记忆/技能/项目）
+          {t('chat.opsModeSummary')}
         </p>
       ) : (
         currentAssistant && (
