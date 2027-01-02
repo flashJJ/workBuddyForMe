@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { getPetBridge } from '@/features/pet/bridge';
 import { useCapabilityReadiness } from '@/features/capability-center';
 import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
+import { useWorkOverview } from '@/lib/hooks/use-work-overview';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { DemoModeBadge } from './demo-mode-badge';
 import {
@@ -27,7 +28,19 @@ export function AppSidebar() {
   const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
   const { data: readiness } = useCapabilityReadiness();
   const { count: pendingApprovalCount } = usePendingApprovals();
+  const { runningCount } = useWorkOverview();
   const approvalBadgeText = pendingApprovalCount > 99 ? '99+' : String(pendingApprovalCount);
+  const workbenchDescribedBy =
+    [
+      !workbenchOpen && pendingApprovalCount > 0 && 'sidebar-pending-approvals-desc',
+      runningCount > 0 && 'sidebar-workbench-running-desc',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const workbenchTitle =
+    runningCount > 0
+      ? `${t('nav.workbench')} · ${t('nav.workbenchRunning', { count: runningCount })}`
+      : t('nav.workbench');
 
   React.useEffect(() => {
     setPetReady(Boolean(getPetBridge()));
@@ -115,6 +128,15 @@ export function AppSidebar() {
             {t('nav.approvals.pendingAria', { count: pendingApprovalCount })}
           </span>
         )}
+        {runningCount > 0 && (
+          <span
+            id="sidebar-workbench-running-desc"
+            data-testid="sidebar-workbench-running-desc"
+            className="sr-only"
+          >
+            {t('nav.workbenchRunningAria', { count: runningCount })}
+          </span>
+        )}
         {PRIMARY_NAV_ITEMS.map(renderItem)}
 
         <button
@@ -122,12 +144,8 @@ export function AppSidebar() {
           onClick={toggleWorkbench}
           aria-expanded={workbenchOpen}
           aria-label={t(workbenchOpen ? 'nav.workbenchCollapse' : 'nav.workbenchExpand')}
-          aria-describedby={
-            !workbenchOpen && pendingApprovalCount > 0
-              ? 'sidebar-pending-approvals-desc'
-              : undefined
-          }
-          title={t('nav.workbench')}
+          aria-describedby={workbenchDescribedBy}
+          title={workbenchTitle}
           data-testid="sidebar-workbench-toggle"
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:justify-between md:px-3"
         >
@@ -147,6 +165,16 @@ export function AppSidebar() {
               className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
             >
               {approvalBadgeText}
+            </span>
+          )}
+          {runningCount > 0 && (
+            <span
+              data-testid="sidebar-workbench-running"
+              aria-hidden="true"
+              className="flex items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary"
+            >
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+              {runningCount}
             </span>
           )}
         </button>

@@ -184,4 +184,46 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.getByTestId('approval-filter-all')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('approval-e2e-filter-tool')).toBeVisible();
   });
+
+  test('工作台运行态提示：工作信号流中的运行中/排队信号在侧栏计数，终态不计入', async ({ page }) => {
+    const baseSignal = {
+      title: 'E2E 任务',
+      activity: 'thinking',
+      stepLabel: null,
+      completedSteps: 0,
+      totalSteps: 3,
+      startedAt: '2027-01-02T00:00:00.000Z',
+      updatedAt: '2027-01-02T00:00:00.000Z',
+      endedAt: null,
+      errorReason: null,
+      deepLink: '/tasks?run=e2e-run',
+    };
+    const snapshot = {
+      seq: 1,
+      generatedAt: '2027-01-02T00:00:00.000Z',
+      signals: [
+        { ...baseSignal, key: 'task:e2e-running', source: 'task', runId: 'e2e-running', outcome: 'running', attention: 'none' },
+        { ...baseSignal, key: 'task:e2e-queued', source: 'task', runId: 'e2e-queued', outcome: 'queued', attention: 'none' },
+        { ...baseSignal, key: 'task:e2e-done', source: 'task', runId: 'e2e-done', outcome: 'succeeded', attention: 'none' },
+      ],
+      approvals: [],
+    };
+    await page.route('**/api/work-signals/stream', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
+    await page.goto('/chat');
+    await skipOnboardingIfShown(page);
+    const toggle = page.getByTestId('sidebar-workbench-toggle');
+    await expect(toggle.getByTestId('sidebar-workbench-running')).toHaveText('2');
+    await expect(page.locator('#sidebar-workbench-running-desc')).toHaveText(
+      '工作台有 2 项运行中',
+    );
+    await expect(toggle).toHaveAttribute('aria-describedby', 'sidebar-workbench-running-desc');
+    await expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中');
+    await expect(toggle.getByTestId('sidebar-workbench-badge')).toHaveCount(0);
+  });
 });
