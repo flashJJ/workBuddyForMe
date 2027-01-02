@@ -6,6 +6,7 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 export const EXPIRY_SOON_WINDOW_MS = 60 * 60 * 1000;
 
 export type ApprovalExpiryStatus = 'none' | 'invalid' | 'expired' | 'soon' | 'normal';
+export type ApprovalExpiryFilter = 'all' | 'expired' | 'soon';
 export type ApprovalExpiryUnit = 'minute' | 'hour' | 'day';
 
 export interface ApprovalExpiryRelative {

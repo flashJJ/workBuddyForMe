@@ -370,6 +370,40 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.getByTestId('approval-expiry-e2e-exp-later')).toContainText('剩余 5 小时');
     await expect(page.getByTestId('approval-expired-badge-e2e-exp-past')).toHaveText('已过期');
     await expect(page.getByTestId('approval-expiry-e2e-exp-past')).toContainText('已过期 2 小时');
+
+    // 页头到期汇总可点击：只看已过期 → 切换到即将到期 → 再次点击取消
+    await page.getByTestId('approvals-expired-count').click();
+    await expect(page.getByTestId('approvals-expired-count')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('approval-e2e-exp-past')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-exp-soon')).toHaveCount(0);
+    await expect(page.getByTestId('approval-e2e-exp-later')).toHaveCount(0);
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 1 / 3 项');
+    await expect(page.getByTestId('approvals-count')).toHaveText('3 项待审批');
+
+    await page.getByTestId('approvals-expiring-count').click();
+    await expect(page.getByTestId('approvals-expiring-count')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('approvals-expired-count')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(page.getByTestId('approval-e2e-exp-soon')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-exp-past')).toHaveCount(0);
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 1 / 3 项');
+
+    await page.getByTestId('approvals-expiring-count').click();
+    await expect(page.getByTestId('approvals-expiring-count')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(page.getByTestId('approval-e2e-exp-past')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-exp-later')).toBeVisible();
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 3 / 3 项');
   });
 
   test('审批批量处理：全选/取消确认/批量拒绝后逐项解决并刷新列表', async ({ page }) => {

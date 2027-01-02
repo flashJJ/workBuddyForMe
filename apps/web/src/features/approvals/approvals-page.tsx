@@ -3,7 +3,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkApproval } from '@wbfm/shared';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
@@ -11,7 +10,7 @@ import { useConfirm } from '@/components/common/confirm-dialog';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
-import { countApprovalExpiries } from './approval-expiry';
+import { countApprovalExpiries, describeApprovalExpiry, type ApprovalExpiryFilter } from './approval-expiry';
 import { ApprovalBatchBar } from './approval-batch-bar';
 import { ApprovalItem } from './approval-item';
 import {
@@ -24,6 +23,7 @@ import {
 import { ApprovalListToolbar } from './approval-list-toolbar';
 import { useApprovalSelection } from './approval-selection';
 import { ApprovalSourceFilter, type ApprovalSourceFilterOption } from './approval-source-filter';
+import { ApprovalHeaderActions } from './header/approval-header-actions';
 
 const SOURCE_OPTIONS = (['tool', 'flow', 'desktop', 'subagent'] as const).map((id) => ({
   id,
@@ -38,6 +38,7 @@ const SOURCE_OPTIONS = (['tool', 'flow', 'desktop', 'subagent'] as const).map((i
  * 2027-01-02（本轮）：列表支持多字段搜索、即将到期/最新创建排序与结果计数；搜索与来源组合过滤，
  * 无匹配时提供清除搜索与筛选；页头待审批计数与来源计数始终基于全部待审批。
  * 2027-01-02（多选）：支持勾选/全选当前结果后批量允许或拒绝（确认后逐项处理，失败项保留选中）。
+ * 2027-01-02（到期筛选）：页头「N 项已过期 / 即将到期」可点击切换筛选（再次点击取消），与来源/搜索/排序组合。
  */
 export function ApprovalsPage() {
   const { t } = useI18n();
@@ -49,6 +50,7 @@ export function ApprovalsPage() {
   const [search, setSearch] = React.useState('');
   const [sort, setSort] = React.useState<ApprovalSort>('default');
   const [nowMs, setNowMs] = React.useState(() => Date.now());
+  const [expiryFilter, setExpiryFilter] = React.useState<ApprovalExpiryFilter>('all');
   const [batchBusy, setBatchBusy] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
 
@@ -90,10 +92,13 @@ export function ApprovalsPage() {
     ],
     [approvals.length, sourceCounts, t],
   );
-  const visibleApprovals = React.useMemo(
-    () => filterAndSortApprovals(approvals, { source: sourceFilter, query: search, sort }),
-    [approvals, sourceFilter, search, sort],
-  );
+  const visibleApprovals = React.useMemo(() => {
+    const base = filterAndSortApprovals(approvals, { source: sourceFilter, query: search, sort });
+    if (expiryFilter === 'all') return base;
+    return base.filter(
+      (approval) => describeApprovalExpiry(approval.expiresAt, nowMs).status === expiryFilter,
+    );
+  }, [approvals, sourceFilter, search, sort, expiryFilter, nowMs]);
   const selection = useApprovalSelection(approvals, visibleApprovals, `${sourceFilter}\u0000${search}`);
 
   React.useEffect(() => {
@@ -112,9 +117,17 @@ export function ApprovalsPage() {
     [approvals, nowMs],
   );
 
+  // 当前到期筛选对应的审批清零（刷新/解决/时间流逝）后自动回到全部
+  React.useEffect(() => {
+    if (expiryFilter === 'all') return;
+    const count = expiryFilter === 'expired' ? expirySummary.expired : expirySummary.soon;
+    if (count === 0) setExpiryFilter('all');
+  }, [expiryFilter, expirySummary]);
+
   const clearFilters = () => {
     setSourceFilter('all');
     setSearch('');
+    setExpiryFilter('all');
   };
 
   const handleBatch = async (action: 'allow' | 'deny') => {
@@ -162,26 +175,17 @@ export function ApprovalsPage() {
           title={t('approvals.title')}
           description={t('approvals.description')}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {query.data && (
-                <Badge variant="warning" data-testid="approvals-count">
-                  {t('approvals.count', { count: approvals.length })}
-                </Badge>
-              )}
-              {expirySummary.expired > 0 && (
-                <Badge variant="danger" data-testid="approvals-expired-count">
-                  {t('approvals.expiredCount', { count: expirySummary.expired })}
-                </Badge>
-              )}
-              {expirySummary.soon > 0 && (
-                <Badge variant="warning" data-testid="approvals-expiring-count">
-                  {t('approvals.expiringCount', { count: expirySummary.soon })}
-                </Badge>
-              )}
-              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-                {t('approvals.refresh')}
-              </Button>
-            </div>
+            <ApprovalHeaderActions
+              hasData={Boolean(query.data)}
+              total={approvals.length}
+              expired={expirySummary.expired}
+              soon={expirySummary.soon}
+              expiryFilter={expiryFilter}
+              onToggleExpiry={(filter) =>
+                setExpiryFilter((prev) => (prev === filter ? 'all' : filter))
+              }
+              onRefresh={() => void query.refetch()}
+            />
           }
         />
       }
