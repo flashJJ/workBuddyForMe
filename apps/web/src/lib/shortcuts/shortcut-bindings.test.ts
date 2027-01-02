@@ -48,6 +48,9 @@ describe('UX-06 快捷键绑定模型（通用组 + 侧栏组）', () => {
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.commandPalette)).toBe('Ctrl + K');
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.globalSearch)).toBe('Ctrl + Shift + F');
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.shortcutsOverlay)).toBe('Ctrl + /');
+    expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.openApprovals)).toBe('Alt + Shift + A');
+    expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.openSettings)).toBe('Alt + Shift + S');
+    expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.toggleTheme)).toBe('Alt + Shift + T');
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.sidebarViewProjects)).toBe('Alt + 1');
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.sidebarViewRecent)).toBe('Alt + 2');
     expect(formatBindingKeys(DEFAULT_SHORTCUT_BINDINGS.previousConversation)).toBe('Alt + ↑');
@@ -59,6 +62,7 @@ describe('UX-06 快捷键绑定模型（通用组 + 侧栏组）', () => {
     expect(formatBindingHint(DEFAULT_SHORTCUT_BINDINGS.sidebarViewProjects, false)).toBe('Alt+1');
     expect(formatBindingHint(DEFAULT_SHORTCUT_BINDINGS.previousConversation, true)).toBe('⌥↑');
     expect(formatBindingHint(DEFAULT_SHORTCUT_BINDINGS.newConversation, false)).toBe('Alt+Shift+N');
+    expect(formatBindingHint(DEFAULT_SHORTCUT_BINDINGS.toggleTheme, false)).toBe('Alt+Shift+T');
     expect(isDefaultShortcutBindings(DEFAULT_SHORTCUT_BINDINGS)).toBe(true);
     expect(
       isDefaultShortcutBindings({
@@ -231,6 +235,9 @@ describe('UX-06 快捷键绑定模型（通用组 + 侧栏组）', () => {
       commandPalette: { mod: 'ctrl', key: 'p', shift: true },
       globalSearch: { mod: 'ctrl', key: 'g', shift: true },
       shortcutsOverlay: { mod: 'ctrl', key: 'o', shift: true },
+      openApprovals: { mod: 'alt', key: 'a', shift: true },
+      openSettings: { mod: 'alt', key: 's', shift: true },
+      toggleTheme: { mod: 'alt', key: 't', shift: true },
       sidebarViewProjects: { mod: 'alt', key: 'q', shift: false },
       sidebarViewRecent: { mod: 'alt', key: 'w', shift: false },
       previousConversation: { mod: 'alt', key: 'k', shift: false },

@@ -66,6 +66,18 @@ describe('快捷键自定义（UX-06）', () => {
       key: 'r',
       shift: true,
     });
+
+    // 新增全局动作快捷键同样可改键（默认 Alt+Shift+T → Alt+Shift+M）
+    fireEvent.click(screen.getByTestId('shortcuts-record-toggleTheme'));
+    fireEvent.keyDown(window, { key: 'M', code: 'KeyM', altKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-toggleTheme').textContent).toBe('Alt + Shift + M'),
+    );
+    expect(readShortcutBindings(window.localStorage).toggleTheme).toEqual({
+      mod: 'alt',
+      key: 'm',
+      shift: true,
+    });
     fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
 
     // 新快捷键关闭浮层

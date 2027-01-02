@@ -80,4 +80,23 @@ test.describe('侧栏快捷键全局化', () => {
       await request.delete(`/api/assistants/${assistantId}`).catch(() => undefined);
     }
   });
+
+  test('全局动作快捷键：Alt+Shift+A 审批中心、Alt+Shift+S 设置、Alt+Shift+T 切换主题', async ({
+    page,
+  }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Alt+Shift+A');
+    await expect(page).toHaveURL(/\/approvals$/);
+
+    await page.keyboard.press('Alt+Shift+S');
+    await expect(page).toHaveURL(/\/settings$/);
+    await waitForHydrated(page);
+
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await page.keyboard.press('Alt+Shift+T');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.keyboard.press('Alt+Shift+T');
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+  });
 });

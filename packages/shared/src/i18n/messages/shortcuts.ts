@@ -19,7 +19,7 @@ export const zhShortcuts = {
     invalid: '仅支持 Ctrl/Cmd + 字母、数字 或 /（可加 Shift）',
     conflict: '与「{action}」冲突，请换一个组合键',
     fixedNote:
-      '可自定义：通用组（命令面板 / 全局检索 / 快捷键浮层）与侧栏组（项目/最近视图、上/下一条会话、新建对话）；对话/命令面板/舞台快捷键与急停固定。',
+      '可自定义：通用组（命令面板 / 全局检索 / 快捷键浮层 / 审批中心 / 设置 / 切换主题）与侧栏组（项目/最近视图、上/下一条会话、新建对话）；对话/命令面板/舞台快捷键与急停固定。',
   },
   groups: {
     global: '通用',
@@ -32,6 +32,9 @@ export const zhShortcuts = {
     commandPalette: '打开命令面板',
     globalSearch: '打开全局检索',
     shortcutsOverlay: '查看快捷键',
+    openApprovals: '打开审批中心',
+    openSettings: '打开设置',
+    toggleTheme: '切换主题',
     emergencyStop: '急停全部桌面任务',
     send: '发送消息',
     newline: '换行',
@@ -73,7 +76,7 @@ export const enShortcuts = {
     invalid: 'Use Ctrl/Cmd + a letter, digit, or / (Shift optional)',
     conflict: 'Conflicts with "{action}". Choose another combination.',
     fixedNote:
-      'Customizable: General group (command palette / global search / shortcuts overlay) and Sidebar group (Projects/Recent view, previous/next conversation, new conversation). Chat, command-palette, stage shortcuts and emergency stop stay fixed.',
+      'Customizable: General group (command palette / global search / shortcuts overlay / approvals / settings / toggle theme) and Sidebar group (Projects/Recent view, previous/next conversation, new conversation). Chat, command-palette, stage shortcuts and emergency stop stay fixed.',
   },
   groups: {
     global: 'General',
@@ -86,6 +89,9 @@ export const enShortcuts = {
     commandPalette: 'Open command palette',
     globalSearch: 'Open global search',
     shortcutsOverlay: 'Show shortcuts',
+    openApprovals: 'Open approvals',
+    openSettings: 'Open settings',
+    toggleTheme: 'Toggle theme',
     emergencyStop: 'Emergency-stop all desktop tasks',
     send: 'Send message',
     newline: 'New line',

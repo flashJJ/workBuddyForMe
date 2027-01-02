@@ -14,6 +14,9 @@ vi.mock('./use-commands', () => ({
     { id: 'help:shortcuts', label: '查看快捷键', group: 'help', action: vi.fn() },
     { id: 'help:search', label: '全局检索', group: 'help', action: vi.fn() },
     { id: 'conv:new', label: '新建会话', group: 'conversation', action: vi.fn() },
+    { id: 'nav:approvals', label: '审批中心', group: 'navigation', action: vi.fn() },
+    { id: 'nav:settings', label: '前往设置', group: 'navigation', action: vi.fn() },
+    { id: 'set:theme', label: '切换主题', group: 'settings', action: vi.fn() },
   ],
   commandIconFor: (id: string) => (id === 'conv:new' ? (() => null) : undefined),
 }));
@@ -59,6 +62,9 @@ describe('命令面板执行后统一关闭（避免浮层被 z-70 面板遮挡�
     );
     expect(screen.getByTestId('command-shortcut-help:search')).toHaveTextContent('Ctrl+Shift+F');
     expect(screen.getByTestId('command-shortcut-conv:new')).toHaveTextContent('Alt+Shift+N');
+    expect(screen.getByTestId('command-shortcut-nav:approvals')).toHaveTextContent('Alt+Shift+A');
+    expect(screen.getByTestId('command-shortcut-nav:settings')).toHaveTextContent('Alt+Shift+S');
+    expect(screen.getByTestId('command-shortcut-set:theme')).toHaveTextContent('Alt+Shift+T');
     expect(screen.queryByTestId('command-shortcut-test:one')).not.toBeInTheDocument();
     view.unmount();
 

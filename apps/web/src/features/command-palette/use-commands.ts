@@ -13,6 +13,7 @@ import { createNavigationAndCreateCommands } from './navigation-commands';
 import { API } from '@/lib/api/endpoints';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useToast } from '@/components/common/toast';
+import { useTheme } from '@/components/theme/theme-provider';
 import { SETTINGS_SECTIONS, settingsPanelAnchor } from '@/lib/settings/catalog';
 
 interface UseCommandsOptions {
@@ -30,6 +31,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
   const conversationMutations = useConversationMutations();
   const toast = useToast();
   const { t } = useI18n();
+  const { toggleTheme } = useTheme();
   const { count: pendingApprovalCount } = usePendingApprovals();
   // 最近会话快速切换：与对话页/全局快捷键宿主共用同一查询键（limit 50），命令只取前 8 条
   const { data: recentConversations } = useConversations(undefined, 'work', {
@@ -144,7 +146,10 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
         description: t(`${ck}.setTheme.description`),
         group: 'settings',
         keywords: ['theme', '主题', '深色', '浅色', 'dark', 'light'],
-        action: () => openSettings(settingsPanelAnchor('appearance')),
+        action: () => {
+          toggleTheme();
+          close();
+        },
       },
       ...SETTINGS_SECTIONS.map((section) => ({
         id: `set:section:${section.id}`,
@@ -176,6 +181,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
     close,
     toast,
     t,
+    toggleTheme,
     pendingApprovalCount,
   ]);
 }

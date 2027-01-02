@@ -1,8 +1,8 @@
 /**
- * UX-06：窗口内快捷键自定义（通用组 3 项 + 侧栏组 5 项）。
+ * UX-06：窗口内快捷键自定义（通用组 6 项 + 侧栏组 5 项，共 11 项）。
  *
  * - 绑定格式：修饰键为 Mod（Ctrl/Cmd）或 Alt 二选一 + 可选 Shift + 单个字母/数字/`/` 或 ↑/↓；
- * - 可自定义：命令面板、全局检索、快捷键浮层、项目视图、最近视图、上/下一条会话、新建对话；
+ * - 可自定义：命令面板、全局检索、快捷键浮层、审批中心、设置、切换主题、项目视图、最近视图、上/下一条会话、新建对话；
  *   对话/命令面板/舞台等其余快捷键与系统级急停（Ctrl+Alt+Esc）保持固定（浮层内注明）；
  * - 持久化在 localStorage（与设置页收藏/最近一致），跨会话保留；
  * - 冲突检测：相同修饰族+键+Shift 不能被两个动作占用（Ctrl+K 与 Alt+K 不冲突）；
@@ -13,6 +13,9 @@ export type ShortcutActionId =
   | 'commandPalette'
   | 'globalSearch'
   | 'shortcutsOverlay'
+  | 'openApprovals'
+  | 'openSettings'
+  | 'toggleTheme'
   | 'sidebarViewProjects'
   | 'sidebarViewRecent'
   | 'previousConversation'
@@ -37,6 +40,9 @@ export const SHORTCUT_ACTION_IDS: readonly ShortcutActionId[] = [
   'commandPalette',
   'globalSearch',
   'shortcutsOverlay',
+  'openApprovals',
+  'openSettings',
+  'toggleTheme',
   'sidebarViewProjects',
   'sidebarViewRecent',
   'previousConversation',
@@ -48,6 +54,9 @@ export const DEFAULT_SHORTCUT_BINDINGS: ShortcutBindings = {
   commandPalette: { mod: 'ctrl', key: 'k', shift: false },
   globalSearch: { mod: 'ctrl', key: 'f', shift: true },
   shortcutsOverlay: { mod: 'ctrl', key: '/', shift: false },
+  openApprovals: { mod: 'alt', key: 'a', shift: true },
+  openSettings: { mod: 'alt', key: 's', shift: true },
+  toggleTheme: { mod: 'alt', key: 't', shift: true },
   sidebarViewProjects: { mod: 'alt', key: '1', shift: false },
   sidebarViewRecent: { mod: 'alt', key: '2', shift: false },
   previousConversation: { mod: 'alt', key: 'arrowup', shift: false },

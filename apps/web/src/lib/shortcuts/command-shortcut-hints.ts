@@ -10,6 +10,9 @@ const COMMAND_SHORTCUT_ACTIONS: Partial<Record<string, ShortcutActionId>> = {
   'help:search': 'globalSearch',
   'conv:search': 'globalSearch',
   'conv:new': 'newConversation',
+  'nav:approvals': 'openApprovals',
+  'nav:settings': 'openSettings',
+  'set:theme': 'toggleTheme',
 };
 
 /** 解析命令的实时快捷键提示；无对应键位返回 null */

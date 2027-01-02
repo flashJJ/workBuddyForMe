@@ -8,6 +8,7 @@ import { CommandPaletteHost } from '@/features/command-palette';
 import { GlobalSearchHost } from '@/features/global-search';
 import { ShortcutsHost } from '@/features/shortcuts';
 import { SidebarShortcutsHost } from '@/components/layout/sidebar-shortcuts-host';
+import { GlobalActionsHost } from '@/components/layout/global-actions-host';
 import { OnboardingHost } from '@/features/onboarding';
 import { ReadinessPill } from '@/features/capability-center';
 import { ReunionSignalHost } from '@/features/avatar';
@@ -59,6 +60,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <GlobalSearchHost />
           <ShortcutsHost />
           <SidebarShortcutsHost />
+          <GlobalActionsHost />
           <OnboardingHost />
           <ReadinessPill />
           <ReunionSignalHost />

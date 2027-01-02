@@ -25,6 +25,18 @@ describe('KEYBOARD_SHORTCUTS 快捷键单一真源', () => {
               "labelKey": "shortcuts.items.shortcutsOverlay",
             },
             {
+              "keys": "Alt + Shift + A",
+              "labelKey": "shortcuts.items.openApprovals",
+            },
+            {
+              "keys": "Alt + Shift + S",
+              "labelKey": "shortcuts.items.openSettings",
+            },
+            {
+              "keys": "Alt + Shift + T",
+              "labelKey": "shortcuts.items.toggleTheme",
+            },
+            {
               "keys": "Ctrl + Alt + Esc",
               "labelKey": "shortcuts.items.emergencyStop",
             },
