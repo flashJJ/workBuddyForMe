@@ -3,8 +3,18 @@ name: Visual Regression
 # 专用视觉巡检：只做构建 + 截图，绕开长链路验收。
 # 2027-01-02 ENG-04：跨平台基线——Ubuntu（-linux.png）与 Windows（-win32.png）各跑一遍；
 # 首次运行会生成对应平台基线，之后用于比对；手工触发，避免日常 CI 成本。macOS 尚未生成基线。
+# 手动刷新 2027-01-02：workflow_dispatch 输入 `update_baselines=true` 时以 WBFM_VISUAL_UPDATE=1
+# 在对应平台 runner 上重写快照（Playwright updateSnapshots=all；不通过命令行更新参数，ENG-05 禁更新守卫仍生效），
+# 结果随 `visual-diff-<os>` artifact 上传，由维护者下载并人工提交；并发组追加 -baseline-update
+# 后缀，刷新运行不等待 CI 重型 Playwright。
 on:
   workflow_dispatch:
+    inputs:
+      update_baselines:
+        description: '仅维护用：在当前平台 runner 刷新视觉快照基线（下载 artifact 后人工提交）'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -15,7 +25,7 @@ permissions:
 # 取消（2027-01-02 实测 windows job 在启动瞬间被 cancelled）。工作流级排队后两个平台并行跑在
 # 各自 runner 上；重复手工触发时，pending 的旧 run 会被新 run 替换。
 concurrency:
-  group: heavy-playwright-${{ github.ref }}
+  group: heavy-playwright-${{ github.ref }}${{ inputs.update_baselines && '-baseline-update' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -58,11 +68,20 @@ jobs:
         run: pnpm --filter @wbfm/web exec playwright install --with-deps chromium
         timeout-minutes: 10
 
-      - name: 视觉巡检 L1（首次运行写入基线）
+      - name: 视觉巡检 L1（比对已提交基线）
+        if: ${{ !inputs.update_baselines }}
         run: pnpm test:e2e:visual
         timeout-minutes: 10
         env:
           WBFM_VISUAL: "1"
+
+      - name: 刷新当前平台视觉基线（手动维护，WBFM_VISUAL_UPDATE=1）
+        if: ${{ inputs.update_baselines }}
+        run: pnpm test:e2e:visual
+        timeout-minutes: 10
+        env:
+          WBFM_VISUAL: "1"
+          WBFM_VISUAL_UPDATE: "1"
 
       - name: 上传视觉产物
         if: always()

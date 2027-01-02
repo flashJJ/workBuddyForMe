@@ -30,6 +30,12 @@ writeFileSync(scenarioPath, JSON.stringify({
 }), 'utf-8');
 /** CI 用 next start（上游 pnpm build:web 已产出 .next），本地用 next dev 热启 */
 const isCI = process.env.GITHUB_ACTIONS === 'true';
+/**
+ * 视觉基线手动刷新（2027-01-02）：visual.yml 的 workflow_dispatch 输入 `update_baselines`
+ * 会设置 WBFM_VISUAL_UPDATE=1，让当前平台 runner 用实际截图重写快照（随后下载 artifact 人工提交）。
+ * 日常/CI 运行保持默认 missing（缺基线才写入），不会覆盖已提交的基线。
+ */
+const updateVisualSnapshots = process.env.WBFM_VISUAL_UPDATE === '1';
 const serverCmd = isCI
   ? `pnpm --filter @wbfm/web exec next start -H 127.0.0.1 -p ${PORT}`
   : `pnpm exec next dev -H 127.0.0.1 -p ${PORT} --turbopack`;
@@ -52,6 +58,7 @@ export default defineConfig({
     ['json', { outputFile: 'test-results/results.json' }],
   ],
   outputDir: 'test-results',
+  updateSnapshots: updateVisualSnapshots ? 'all' : 'missing',
   use: {
     baseURL,
     trace: 'retain-on-failure',
