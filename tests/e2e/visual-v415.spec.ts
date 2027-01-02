@@ -14,9 +14,11 @@ test.beforeAll(async ({ request }) => {
  * 排除项：WebGL/VRM/Live2D 舞台、透明桌宠窗、会议舞台——这些区域受显卡与动画影响，
  * 截图噪声大于收益，留给人工巡检或后续 L2。
  *
- * 跨平台基线（ENG-04，2027-01-02）：Linux（`-linux.png`，Ubuntu CI 生成）与 Windows
- * （`-win32.png`，Windows 本机生成并复跑校验，`visual.yml` windows-latest 同平台校验）；
- * macOS 基线尚未生成。本地默认跳过，需 `WBFM_VISUAL=1` 才运行；更新基线用 `--update-snapshots`。
+ * 跨平台基线（ENG-04，2027-01-02）：Linux（`-linux.png`，Ubuntu CI 生成；三项于 2027-01-02
+ * 经 visual.yml `update_baselines=true` 刷新 run 用 Ubuntu runner 实际截图重生成）与 Windows
+ * （`-win32.png`，Windows 本机生成并在 GitHub windows-latest 实跑 3 项通过）；
+ * macOS 基线尚未生成。本地默认跳过，需 `WBFM_VISUAL=1` 才运行；本地更新用 `--update-snapshots`，
+ * 无本地平台时用 visual.yml 的 `update_baselines=true`（WBFM_VISUAL_UPDATE=1）在 runner 刷新后下载 artifact 提交。
  */
 
 const ENABLED = process.env.WBFM_VISUAL === '1';
