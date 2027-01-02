@@ -152,4 +152,68 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
       await request.delete(`/api/assistants/${assistantId}`).catch(() => undefined);
     }
   });
+
+  test('命令面板固定与最近使用：固定置顶去重、刷新保留、清空最近不影响固定', async ({ page }) => {
+    await page.goto('/settings');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-input')).toBeVisible();
+    await page.getByTestId('command-input').fill('前往对话');
+    await page.getByTestId('command-item-nav:chat').click();
+    await expect(page).toHaveURL(/\/chat$/);
+    await waitForHydrated(page);
+
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-recent')).toBeVisible();
+    await expect(
+      page.getByTestId('command-recent').getByTestId('command-item-nav:chat'),
+    ).toBeVisible();
+    await page.getByTestId('command-pin-nav:chat').click();
+    await expect(page.getByTestId('command-pinned')).toBeVisible();
+    await expect(
+      page.getByTestId('command-pinned').getByTestId('command-item-nav:chat'),
+    ).toBeVisible();
+    await expect(page.getByTestId('command-pin-nav:chat')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('command-recent')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // 刷新后固定状态保留
+    await page.reload();
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await expect(
+      page.getByTestId('command-pinned').getByTestId('command-item-nav:chat'),
+    ).toBeVisible();
+    await expect(page.getByTestId('command-pin-nav:chat')).toHaveAttribute('aria-pressed', 'true');
+
+    // 再执行另一条命令：最近使用与固定项去重
+    await page.getByTestId('command-input').fill('前往任务');
+    await page.getByTestId('command-item-nav:tasks').click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await expect(
+      page.getByTestId('command-recent').getByTestId('command-item-nav:tasks'),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('command-recent').getByTestId('command-item-nav:chat'),
+    ).toHaveCount(0);
+
+    // 清空最近使用不影响已固定命令
+    await page.getByTestId('command-recent-clear').click();
+    await expect(page.getByTestId('command-recent')).toHaveCount(0);
+    await expect(
+      page.getByTestId('command-pinned').getByTestId('command-item-nav:chat'),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => localStorage.getItem('wbfm.commandPalette.recent')),
+    ).toBeNull();
+    expect(
+      await page.evaluate(() => localStorage.getItem('wbfm.commandPalette.pinned')),
+    ).toBe('["nav:chat"]');
+
+    await page.getByTestId('command-pin-nav:chat').click();
+    await expect(page.getByTestId('command-pinned')).toHaveCount(0);
+    await expect(page.getByTestId('command-pin-nav:chat')).toHaveAttribute('aria-pressed', 'false');
+  });
 });

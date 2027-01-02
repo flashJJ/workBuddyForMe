@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/render';
 import { SHORTCUT_BINDINGS_STORAGE_KEY } from '@/lib/shortcuts/shortcut-bindings';
 import { CommandPalette } from './command-palette';
@@ -17,6 +17,7 @@ vi.mock('./use-commands', () => ({
     { id: 'nav:approvals', label: '审批中心', group: 'navigation', action: vi.fn() },
     { id: 'nav:settings', label: '前往设置', group: 'navigation', action: vi.fn() },
     { id: 'set:theme', label: '切换主题', group: 'settings', action: vi.fn() },
+    { id: 'test:nine', label: '第九条', group: 'help', action: vi.fn() },
   ],
   commandIconFor: (id: string) => (id === 'conv:new' ? (() => null) : undefined),
 }));
@@ -78,5 +79,85 @@ describe('命令面板执行后统一关闭（避免浮层被 z-70 面板遮挡�
       expect(screen.getByTestId('command-shortcut-help:search')).toHaveTextContent('Alt+Shift+G'),
     );
     expect(screen.getByTestId('command-shortcut-help:shortcuts')).toHaveTextContent('Ctrl+/');
+  });
+
+  it('固定/取消固定与清空最近使用：固定区置顶、最近去重、刷新后保留且清空不影响固定', async () => {
+    const first = renderWithProviders(
+      <CommandPalette open onOpenChange={vi.fn()} navigate={vi.fn()} />,
+    );
+    await screen.findByTestId('command-input');
+    fireEvent.click(screen.getByTestId('command-item-test:one'));
+    fireEvent.click(screen.getByTestId('command-item-test:two'));
+    await waitFor(() => expect(screen.getByTestId('command-recent')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('command-pin-test:one'));
+    await waitFor(() => expect(screen.getByTestId('command-pinned')).toBeInTheDocument());
+    expect(
+      within(screen.getByTestId('command-pinned')).getByTestId('command-item-test:one'),
+    ).toBeInTheDocument();
+    const recent = screen.getByTestId('command-recent');
+    expect(within(recent).queryByTestId('command-item-test:one')).not.toBeInTheDocument();
+    expect(within(recent).getByTestId('command-item-test:two')).toBeInTheDocument();
+    expect(screen.getByTestId('command-pin-test:one')).toHaveAttribute('aria-pressed', 'true');
+    expect(window.localStorage.getItem('wbfm.commandPalette.pinned')).toBe('["test:one"]');
+    first.unmount();
+
+    renderWithProviders(<CommandPalette open onOpenChange={vi.fn()} navigate={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('command-pinned')).toBeInTheDocument());
+    expect(
+      within(screen.getByTestId('command-pinned')).getByTestId('command-item-test:one'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('command-pin-test:one')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('command-recent-clear'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('command-recent')).not.toBeInTheDocument(),
+    );
+    expect(window.localStorage.getItem('wbfm.commandPalette.recent')).toBeNull();
+    expect(screen.getByTestId('command-pinned')).toBeInTheDocument();
+    expect(window.localStorage.getItem('wbfm.commandPalette.pinned')).toBe('["test:one"]');
+
+    fireEvent.click(screen.getByTestId('command-pin-test:one'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('command-pinned')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('command-pin-test:one')).toHaveAttribute('aria-pressed', 'false');
+    expect(window.localStorage.getItem('wbfm.commandPalette.pinned')).toBeNull();
+  });
+
+  it('最多固定 8 个：第 9 个给出上限提示且不改变固定集合', async () => {
+    renderWithProviders(<CommandPalette open onOpenChange={vi.fn()} navigate={vi.fn()} />);
+    await screen.findByTestId('command-input');
+    for (const id of [
+      'test:one',
+      'test:two',
+      'help:shortcuts',
+      'help:search',
+      'conv:new',
+      'nav:approvals',
+      'nav:settings',
+      'set:theme',
+    ]) {
+      fireEvent.click(screen.getByTestId(`command-pin-${id}`));
+    }
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('command-pinned')).getAllByRole('option'),
+      ).toHaveLength(8),
+    );
+    expect(screen.getByTestId('command-pin-test:nine')).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(screen.getByTestId('command-pin-test:nine'));
+    expect(await screen.findByTestId('command-palette-notice')).toHaveTextContent(
+      '最多固定 8 个命令，请先取消一个',
+    );
+    expect(
+      within(screen.getByTestId('command-pinned')).getAllByRole('option'),
+    ).toHaveLength(8);
+    const stored = JSON.parse(
+      window.localStorage.getItem('wbfm.commandPalette.pinned') ?? '[]',
+    ) as string[];
+    expect(stored).toHaveLength(8);
+    expect(stored).not.toContain('test:nine');
   });
 });

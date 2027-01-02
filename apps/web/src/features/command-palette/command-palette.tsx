@@ -3,25 +3,19 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { filterCommands, type Command, type CommandGroup } from '@wbfm/shared/command';
-import type { MessageKey } from '@wbfm/shared/i18n';
-import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { commandShortcutHint } from '@/lib/shortcuts/command-shortcut-hints';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
-import { commandIconFor, useCommands } from './use-commands';
-import { readRecentCommands, recordRecentCommand } from './recent-commands';
-
-const GROUP_LABEL_KEYS: Record<CommandGroup, MessageKey> = {
-  help: 'commandPalette.groups.help',
-  navigation: 'commandPalette.groups.navigation',
-  create: 'commandPalette.groups.create',
-  conversation: 'commandPalette.groups.conversation',
-  assistant: 'commandPalette.groups.assistant',
-  settings: 'commandPalette.groups.settings',
-  update: 'commandPalette.groups.update',
-};
-
-const GROUP_ORDER: CommandGroup[] = ['help', 'navigation', 'create', 'conversation', 'assistant', 'settings', 'update'];
+import { useCommands } from './use-commands';
+import {
+  clearRecentCommands,
+  MAX_PINNED_COMMANDS,
+  readPinnedCommands,
+  readRecentCommands,
+  recordRecentCommand,
+  togglePinnedCommand,
+} from './recent-commands';
+import { CommandList } from './rows/command-list';
+import { GROUP_ORDER } from './rows/command-groups';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -32,6 +26,8 @@ interface CommandPaletteProps {
 /**
  * 命令面板（M5）：Ctrl+K 唤起，模糊搜索内置命令，↑↓ 导航，Enter 执行，Esc 关闭。
  * 基于 Radix Dialog 实现，无外部聚焦陷阱依赖（手动管理 input 与 list 焦点）。
+ * 2027-01-02：无搜索词时置顶「已固定」与「最近使用」；每行右侧星标可固定/取消固定（最多 8 个，
+ * 超限提示），最近使用可一键清空；固定项与最近项去重，状态存 localStorage。
  */
 const LISTBOX_ID = 'command-palette-listbox';
 
@@ -40,6 +36,8 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [recent, setRecent] = React.useState<string[]>([]);
+  const [pinned, setPinned] = React.useState<string[]>([]);
+  const [pinNotice, setPinNotice] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
 
@@ -53,13 +51,33 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
 
   const filtered = React.useMemo(() => filterCommands(commands, query), [commands, query]);
 
-  // v4.17：无搜索词时把最近 5 条置顶，其余命令按原分组展示
-  const recentCommands = React.useMemo(() => {
+  const pinnedCommands = React.useMemo(() => {
     if (query.trim()) return [];
-    return recent
+    return pinned
       .map((id) => commands.find((cmd) => cmd.id === id))
       .filter((cmd): cmd is Command => Boolean(cmd) && !cmd?.disabled);
-  }, [query, recent, commands]);
+  }, [query, pinned, commands]);
+
+  // 无搜索词时最近 5 条置顶（已固定的不再重复出现在最近使用）；其余命令按原分组展示
+  const recentCommands = React.useMemo(() => {
+    if (query.trim()) return [];
+    const pinnedShown = new Set(pinnedCommands.map((cmd) => cmd.id));
+    return recent
+      .filter((id) => !pinnedShown.has(id))
+      .map((id) => commands.find((cmd) => cmd.id === id))
+      .filter((cmd): cmd is Command => Boolean(cmd) && !cmd?.disabled);
+  }, [query, recent, pinnedCommands, commands]);
+
+  const pinnedIds = React.useMemo(() => new Set(pinned), [pinned]);
+  const pinnedCount = React.useMemo(
+    () => pinned.filter((id) => commands.some((cmd) => cmd.id === id)).length,
+    [pinned, commands],
+  );
+  const pinLimitReached = pinnedCount >= MAX_PINNED_COMMANDS;
+  const shownSpecialIds = React.useMemo(
+    () => new Set([...pinnedCommands, ...recentCommands].map((cmd) => cmd.id)),
+    [pinnedCommands, recentCommands],
+  );
 
   const run = React.useCallback(
     (cmd: Command) => {
@@ -73,12 +91,36 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
     [navigate, close],
   );
 
+  const togglePin = React.useCallback(
+    (id: string) => {
+      const result = togglePinnedCommand(
+        id,
+        commands.map((cmd) => cmd.id),
+      );
+      setPinned(result.pinnedIds);
+      setPinNotice(
+        result.ok ? null : t('commandPalette.pinLimit', { count: MAX_PINNED_COMMANDS }),
+      );
+      inputRef.current?.focus();
+    },
+    [commands, t],
+  );
+
+  const clearRecent = () => {
+    clearRecentCommands();
+    setRecent([]);
+    setPinNotice(null);
+    inputRef.current?.focus();
+  };
+
   // 打开时重置状态并聚焦输入框
   React.useEffect(() => {
     if (open) {
       setQuery('');
       setActiveIndex(0);
       setRecent(readRecentCommands());
+      setPinned(readPinnedCommands());
+      setPinNotice(null);
       // 下一帧聚焦，避免 Dialog 动画期间焦点抢占
       const t = setTimeout(() => inputRef.current?.focus(), 0);
       return () => clearTimeout(t);
@@ -94,62 +136,20 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
   const grouped = React.useMemo(() => {
     const map = new Map<CommandGroup, Command[]>();
     for (const cmd of filtered) {
-      // 无搜索词时最近使用单独置顶，避免重复出现
-      if (!query.trim() && recent.includes(cmd.id)) continue;
+      // 无搜索词时已固定/最近使用单独置顶，避免重复出现
+      if (!query.trim() && shownSpecialIds.has(cmd.id)) continue;
       const arr = map.get(cmd.group) ?? [];
       arr.push(cmd);
       map.set(cmd.group, arr);
     }
     return GROUP_ORDER.filter((g) => map.has(g)).map((g) => ({ group: g, items: map.get(g)! }));
-  }, [filtered, query, recent]);
+  }, [filtered, query, shownSpecialIds]);
 
-  // 扁平化用于键盘索引（最近使用在最前）
+  // 扁平化用于键盘索引（已固定 → 最近使用 → 分组）
   const flat = React.useMemo(
-    () => [...recentCommands, ...grouped.flatMap((g) => g.items)],
-    [recentCommands, grouped],
+    () => [...pinnedCommands, ...recentCommands, ...grouped.flatMap((g) => g.items)],
+    [pinnedCommands, recentCommands, grouped],
   );
-
-  const renderItem = (cmd: Command) => {
-    const globalIndex = flat.indexOf(cmd);
-    const active = globalIndex === activeIndex;
-    const Icon = commandIconFor(cmd.id);
-    const shortcutHint = commandShortcutHint(cmd.id, bindings, isMac);
-    return (
-      <button
-        key={cmd.id}
-        type="button"
-        role="option"
-        id={`command-option-${cmd.id}`}
-        aria-selected={active}
-        data-active={active}
-        data-testid={`command-item-${cmd.id}`}
-        disabled={cmd.disabled}
-        onMouseEnter={() => setActiveIndex(globalIndex)}
-        onClick={() => {
-          if (!cmd.disabled) run(cmd);
-        }}
-        className={cn(
-          'flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition-colors',
-          active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
-          cmd.disabled && 'cursor-not-allowed opacity-40',
-        )}
-      >
-        {Icon ? <Icon className="h-4 w-4 shrink-0 text-muted-foreground" /> : null}
-        <span className="flex-1 truncate">{cmd.label}</span>
-        {cmd.description ? (
-          <span className="truncate text-xs text-muted-foreground">{cmd.description}</span>
-        ) : null}
-        {shortcutHint ? (
-          <kbd
-            data-testid={`command-shortcut-${cmd.id}`}
-            className="shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-          >
-            {shortcutHint}
-          </kbd>
-        ) : null}
-      </button>
-    );
-  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
@@ -199,7 +199,10 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
             <input
               ref={inputRef}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPinNotice(null);
+              }}
               onKeyDown={handleKeyDown}
               placeholder={t('commandPalette.placeholder')}
               aria-label={t('commandPalette.searchLabel')}
@@ -208,37 +211,46 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
               aria-haspopup="listbox"
               aria-autocomplete="list"
               aria-controls={LISTBOX_ID}
-              aria-activedescendant={flat[activeIndex] ? `command-option-${flat[activeIndex].id}` : undefined}
+              aria-activedescendant={
+                flat[activeIndex] ? `command-option-${flat[activeIndex].id}` : undefined
+              }
               className="w-full rounded bg-transparent text-sm placeholder:text-muted-foreground"
               data-testid="command-input"
             />
           </div>
+          {pinNotice ? (
+            <div
+              role="status"
+              data-testid="command-palette-notice"
+              className="border-b px-4 py-1.5 text-xs text-muted-foreground"
+            >
+              {pinNotice}
+            </div>
+          ) : null}
 
-          <div ref={listRef} id={LISTBOX_ID} role="listbox" aria-label={t('commandPalette.listLabel')} className="max-h-80 overflow-y-auto py-2">
-            {flat.length === 0 ? (
-              <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-                {t('commandPalette.empty', { query })}
-              </div>
-            ) : (
-              <>
-                {recentCommands.length > 0 ? (
-                  <div className="mb-1" data-testid="command-recent">
-                    <div className="px-4 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      {t('commandPalette.recent')}
-                    </div>
-                    {recentCommands.map(renderItem)}
-                  </div>
-                ) : null}
-                {grouped.map(({ group, items }) => (
-                  <div key={group} className="mb-1">
-                    <div className="px-4 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      {t(GROUP_LABEL_KEYS[group])}
-                    </div>
-                    {items.map(renderItem)}
-                  </div>
-                ))}
-              </>
-            )}
+          <div
+            ref={listRef}
+            id={LISTBOX_ID}
+            role="listbox"
+            aria-label={t('commandPalette.listLabel')}
+            className="max-h-80 overflow-y-auto py-2"
+          >
+            <CommandList
+              query={query}
+              flat={flat}
+              pinnedCommands={pinnedCommands}
+              recentCommands={recentCommands}
+              grouped={grouped}
+              pinnedIds={pinnedIds}
+              pinLimitReached={pinLimitReached}
+              activeIndex={activeIndex}
+              bindings={bindings}
+              isMac={isMac}
+              onActivate={setActiveIndex}
+              onRun={run}
+              onTogglePin={togglePin}
+              onClearRecent={clearRecent}
+            />
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
