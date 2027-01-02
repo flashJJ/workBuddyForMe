@@ -14,6 +14,11 @@ vi.mock('@/lib/api/client', async (importOriginal) => {
   return { ...actual, apiGet: apiGetMock };
 });
 
+// 待审批提醒的 SSE 由独立 hook 测试覆盖；侧栏测试只验证 API 查询驱动的徽标/无障碍输出
+vi.mock('@/lib/hooks/use-work-signals', () => ({
+  useWorkSignals: () => ({ snapshot: null, connected: false }),
+}));
+
 vi.mock('next/link', () => ({
   default: ({
     href,

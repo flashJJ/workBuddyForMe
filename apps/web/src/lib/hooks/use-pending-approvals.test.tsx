@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { WorkApproval } from '@wbfm/shared';
 import { API } from '@/lib/api/endpoints';
@@ -9,6 +9,39 @@ import { createTestQueryClient } from '@/test/render';
 import { PENDING_APPROVALS_REFETCH_MS, usePendingApprovals } from './use-pending-approvals';
 
 const apiGetMock = vi.hoisted(() => vi.fn());
+const stream = vi.hoisted(() => {
+  type StreamState = { snapshot: unknown; connected: boolean };
+  let state: StreamState = { snapshot: null, connected: false };
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  return {
+    get: () => state,
+    set: (next: StreamState) => {
+      state = next;
+      emit();
+    },
+    reset: () => {
+      state = { snapshot: null, connected: false };
+      emit();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+});
+
+vi.mock('./use-work-signals', async () => {
+  const React = await import('react');
+  return {
+    useWorkSignals: () =>
+      React.useSyncExternalStore(stream.subscribe, stream.get, stream.get),
+  };
+});
 
 vi.mock('@/lib/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/client')>();
@@ -41,6 +74,7 @@ function createWrapper() {
 describe('usePendingApprovals（待审批提醒）', () => {
   beforeEach(() => {
     apiGetMock.mockReset();
+    stream.reset();
   });
 
   afterEach(() => {
@@ -63,5 +97,38 @@ describe('usePendingApprovals（待审批提醒）', () => {
     await waitFor(() => expect(apiGetMock).toHaveBeenCalledWith(API.approvals));
     expect(result.current.count).toBe(0);
     expect(result.current.approvals).toEqual([]);
+  });
+
+  it('工作信号 SSE 快照到达后即时同步计数并覆盖旧查询结果（不等待 15s 轮询）', async () => {
+    apiGetMock.mockResolvedValue({ approvals: [approval('a'), approval('b')] });
+    const { result } = renderHook(() => usePendingApprovals(), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.count).toBe(2));
+
+    act(() =>
+      stream.set({
+        connected: true,
+        snapshot: {
+          seq: 3,
+          generatedAt: '2027-01-02T00:00:03.000Z',
+          signals: [],
+          approvals: [approval('a')],
+        },
+      }),
+    );
+    await waitFor(() => expect(result.current.count).toBe(1));
+    expect(result.current.approvals.map((item) => item.id)).toEqual(['a']);
+
+    act(() =>
+      stream.set({
+        connected: true,
+        snapshot: {
+          seq: 4,
+          generatedAt: '2027-01-02T00:00:04.000Z',
+          signals: [],
+          approvals: [],
+        },
+      }),
+    );
+    await waitFor(() => expect(result.current.count).toBe(0));
   });
 });

@@ -92,6 +92,20 @@ test.describe('v2.7 工作信号与审批中心', () => {
         body: JSON.stringify({ success: true, data: { approvals: [pending] } }),
       });
     });
+    // 2027-01-02：待审批提醒改由共享工作信号 SSE 即时同步；与 /api/approvals 保持同一份快照
+    await page.route('**/api/work-signals/stream', async (route) => {
+      const snapshot = {
+        seq: 1,
+        generatedAt: '2027-01-02T00:00:00.000Z',
+        signals: [],
+        approvals: [pending],
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
     await page.goto('/chat');
     await skipOnboardingIfShown(page);
 
