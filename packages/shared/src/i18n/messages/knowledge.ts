@@ -1,4 +1,5 @@
 import { enKnowledgeCompile, zhKnowledgeCompile } from './knowledge-compile';
+import { enKnowledgeDocuments, zhKnowledgeDocuments } from './knowledge-documents';
 
 /** knowledge 命名空间：知识库侧栏/文档列表/知识库表单/网页剪藏/拖拽上传 */
 export const zhKnowledge = {
@@ -18,35 +19,8 @@ export const zhKnowledge = {
     description: '新建知识库并上传文档，助手即可基于你的资料回答问题。',
     action: '去新建',
   },
-  documents: {
-    pending: '等待中',
-    processing: '索引中',
-    indexed: '已索引',
-    failed: '失败',
-    partial: '部分 OCR',
-    ocrRunning: 'OCR 识别中…',
-    indexFailed: '索引失败',
-    partialTitle: '部分页面 OCR 超时或超出页数上限，已识别内容可检索，但文档不完整',
-    deleteTitle: '删除文档',
-    deleteConfirm: '删除文档「{name}」及其向量索引？',
-    deleteAria: '删除文档 {name}',
-    emptyTitle: '还没有文档',
-    emptyDescription: '上传文档后会自动分片、向量化并可用于对话引用。',
-    webpageBadge: '网页',
-    needsReparse: '待重建',
-    needsReparseTitle: '解析版本落后，重建后可恢复章节与表格引用',
-    reparseSummary: '{count, plural, other {# 篇文档待重建}}',
-    chunks: '{count, plural, one {# 个分片} other {# 个分片}}',
-    notChunked: '尚未分片',
-    sourceLink: '原文',
-    indexedAt: '索引于 {time}',
-    compiledAt: '编译于 {time}',
-    compileQueued: '待编译',
-    compileRunning: '编译中',
-    compileReady: '已编译',
-    compileFailed: '编译失败',
-    failureReason: '失败原因：{message}',
-  },
+  documents: zhKnowledgeDocuments,
+
   contentPack: {
     title: '示例内容包',
     badge: '内容包',
@@ -164,38 +138,8 @@ export const enKnowledge = {
     description: 'Create a knowledge base and upload documents so assistants can answer from your materials.',
     action: 'Create',
   },
-  documents: {
-    pending: 'Pending',
-    processing: 'Indexing',
-    indexed: 'Indexed',
-    failed: 'Failed',
-    partial: 'Partial OCR',
-    ocrRunning: 'OCR in progress…',
-    indexFailed: 'Indexing failed',
-    partialTitle:
-      'OCR timed out on some pages or the page limit was exceeded. Recognized content is searchable, but the document is incomplete.',
-    deleteTitle: 'Delete document',
-    deleteConfirm: 'Delete document “{name}” and its vector indexes?',
-    deleteAria: 'Delete document {name}',
-    emptyTitle: 'No documents yet',
-    emptyDescription: 'Uploaded documents are automatically split, vectorized and made available for chat citations.',
-    webpageBadge: 'Webpage',
-    needsReparse: 'Needs rebuild',
-    needsReparseTitle:
-      'Parsed with an older version; rebuild to restore section and table citations.',
-    reparseSummary:
-      '{count, plural, one {# document needs rebuild} other {# documents need rebuild}}',
-    chunks: '{count, plural, one {# chunk} other {# chunks}}',
-    notChunked: 'Not split yet',
-    sourceLink: 'Source',
-    indexedAt: 'Indexed {time}',
-    compiledAt: 'Compiled {time}',
-    compileQueued: 'Queued',
-    compileRunning: 'Compiling',
-    compileReady: 'Compiled',
-    compileFailed: 'Compile failed',
-    failureReason: 'Failure reason: {message}',
-  },
+  documents: enKnowledgeDocuments,
+
   contentPack: {
     title: 'Sample content pack',
     badge: 'Content pack',

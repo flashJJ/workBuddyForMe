@@ -143,7 +143,7 @@ test.describe.serial('v1.3 知识链路', () => {
     await uploadDoc(page, mdFile(DOC_FILENAME, DOC_V1));
     const documentList = page.getByTestId('document-list');
     await expect(documentList.getByText(DOC_FILENAME)).toBeVisible();
-    await expect(page.getByText('已索引')).toBeVisible({ timeout: 30_000 });
+    await expect(documentList.getByText('已索引', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('compile-status-badge')).toHaveText('已编译', { timeout: 60_000 });
   });
 

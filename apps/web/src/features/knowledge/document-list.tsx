@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import type { DocumentRecord } from '@wbfm/shared/types';
-import { DOCUMENT_PARSE_VERSION } from '@wbfm/shared/constants';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Spinner } from '@/components/common/state';
 import { useConfirm } from '@/components/common/confirm-dialog';
@@ -12,6 +11,12 @@ import { useKnowledgeMutations } from '@/lib/hooks/knowledge';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { DocumentViewerDialog } from '@/features/document-viewer';
 import { DocumentListRow } from './document-list/document-list-row';
+import {
+  countDocumentFilters,
+  filterDocuments,
+  type DocumentStatusFilter,
+} from './document-list/document-list-filter';
+import { DocumentListToolbar } from './document-list/document-list-toolbar';
 
 export function DocumentList({ kbId, documents, loading, initialDocumentId = null }: {
   kbId: string;
@@ -25,6 +30,8 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
   const toast = useToast();
   const [structureDoc, setStructureDoc] = React.useState<DocumentRecord | null>(null);
   const [rebuilding, setRebuilding] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState<DocumentStatusFilter>('all');
   const located = React.useRef<string | null>(null);
   React.useEffect(() => {
     const key = `${kbId}:${initialDocumentId ?? ''}`;
@@ -37,6 +44,24 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
     });
     return () => cancelAnimationFrame(frame);
   }, [documents, initialDocumentId, kbId]);
+
+  const allDocuments = React.useMemo(() => documents ?? [], [documents]);
+  const statusCounts = React.useMemo(() => countDocumentFilters(allDocuments), [allDocuments]);
+  const visibleDocuments = React.useMemo(
+    () => filterDocuments(allDocuments, { query, status: statusFilter }),
+    [allDocuments, query, statusFilter],
+  );
+
+  // 切换知识库时清空搜索/筛选，避免条件带到另一个库
+  React.useEffect(() => {
+    setQuery('');
+    setStatusFilter('all');
+  }, [kbId]);
+
+  // 当前状态因删除/刷新清空后自动回到「全部状态」
+  React.useEffect(() => {
+    if (statusFilter !== 'all' && statusCounts[statusFilter] === 0) setStatusFilter('all');
+  }, [statusCounts, statusFilter]);
 
   const remove = async (document: DocumentRecord) => {
     if (
@@ -82,12 +107,11 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
     );
   }
 
-  const pendingCount = documents.filter(
-    (document) =>
-      document.parseVersion < DOCUMENT_PARSE_VERSION &&
-      document.status !== 'pending' &&
-      document.status !== 'processing',
-  ).length;
+  const pendingCount = statusCounts.stale;
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('all');
+  };
 
   return (
     <>
@@ -96,17 +120,46 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
           {t('knowledge.documents.reparseSummary', { count: pendingCount })}
         </p>
       )}
-      <ul className="divide-y rounded-lg border bg-ui-card" data-testid="document-list">
-        {documents.map((document) => (
-          <DocumentListRow
-            key={document.id}
-            document={document}
-            highlighted={initialDocumentId === document.id}
-            onOpenStructure={setStructureDoc}
-            onRemove={(doc) => void remove(doc)}
-          />
-        ))}
-      </ul>
+      <DocumentListToolbar
+        query={query}
+        onQueryChange={setQuery}
+        status={statusFilter}
+        onStatusChange={setStatusFilter}
+        statusCounts={statusCounts}
+        shown={visibleDocuments.length}
+        total={allDocuments.length}
+      />
+      {visibleDocuments.length === 0 ? (
+        <div
+          className="rounded-lg border border-dashed bg-ui-card p-6 text-center"
+          data-testid="document-filtered-empty"
+        >
+          <p className="text-sm text-muted-foreground">
+            {t('knowledge.documents.noMatches')}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={clearFilters}
+            data-testid="document-clear-filters"
+          >
+            {t('knowledge.documents.clearFilters')}
+          </Button>
+        </div>
+      ) : (
+        <ul className="divide-y rounded-lg border bg-ui-card" data-testid="document-list">
+          {visibleDocuments.map((document) => (
+            <DocumentListRow
+              key={document.id}
+              document={document}
+              highlighted={initialDocumentId === document.id}
+              onOpenStructure={setStructureDoc}
+              onRemove={(doc) => void remove(doc)}
+            />
+          ))}
+        </ul>
+      )}
       <DocumentViewerDialog
         documentId={structureDoc?.id ?? null}
         documentName={structureDoc?.filename}

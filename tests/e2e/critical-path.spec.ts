@@ -120,7 +120,7 @@ test.describe.serial('WorkBuddyForMe 关键路径', () => {
     await expect(page.getByText(`已上传 ${DOC_FILENAME}`)).toBeVisible();
     const documentList = page.getByTestId('document-list');
     await expect(documentList.getByText(DOC_FILENAME)).toBeVisible();
-    await expect(page.getByText('已索引')).toBeVisible({ timeout: 30_000 });
+    await expect(documentList.getByText('已索引', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(documentList.getByText(/个分片/)).toBeVisible();
   });
 
