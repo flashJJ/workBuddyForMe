@@ -199,6 +199,17 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
       page.getByTestId('command-recent').getByTestId('command-item-nav:chat'),
     ).toHaveCount(0);
 
+    // 搜索态：匹配的已固定（前往对话）与最近（前往任务）排在普通分组匹配之前
+    await page.getByTestId('command-input').fill('前往');
+    const searchOptions = page.locator('[data-testid^="command-item-"]');
+    await expect(searchOptions.nth(0)).toHaveAttribute('data-testid', 'command-item-nav:chat');
+    await expect(searchOptions.nth(1)).toHaveAttribute('data-testid', 'command-item-nav:tasks');
+    await expect(page.getByTestId('command-pinned')).toBeVisible();
+    await expect(page.getByTestId('command-recent')).toBeVisible();
+    await expect(page.getByTestId('command-recent-clear')).toHaveCount(0);
+    await page.getByTestId('command-input').fill('');
+    await expect(page.getByTestId('command-recent-clear')).toBeVisible();
+
     // 清空最近使用不影响已固定命令
     await page.getByTestId('command-recent-clear').click();
     await expect(page.getByTestId('command-recent')).toHaveCount(0);

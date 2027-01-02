@@ -49,20 +49,20 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
   const filtered = React.useMemo(() => filterCommands(commands, query), [commands, query]);
 
   const pinnedCommands = React.useMemo(() => {
-    if (query.trim()) return [];
-    return pinned
+    const list = pinned
       .map((id) => commands.find((cmd) => cmd.id === id))
       .filter((cmd): cmd is Command => Boolean(cmd) && !cmd?.disabled);
+    return query.trim() ? filterCommands(list, query) : list;
   }, [query, pinned, commands]);
 
-  // 无搜索词时最近 5 条置顶（已固定的不再重复出现在最近使用）；其余命令按原分组展示
+  // 最近使用置顶（已固定的不再重复出现在最近使用）；搜索时匹配的已固定/最近命令同样优先，其余命令按原分组展示
   const recentCommands = React.useMemo(() => {
-    if (query.trim()) return [];
     const pinnedShown = new Set(pinnedCommands.map((cmd) => cmd.id));
-    return recent
+    const list = recent
       .filter((id) => !pinnedShown.has(id))
       .map((id) => commands.find((cmd) => cmd.id === id))
       .filter((cmd): cmd is Command => Boolean(cmd) && !cmd?.disabled);
+    return query.trim() ? filterCommands(list, query) : list;
   }, [query, recent, pinnedCommands, commands]);
 
   const pinnedIds = React.useMemo(() => new Set(pinned), [pinned]);
@@ -131,14 +131,14 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
   const grouped = React.useMemo(() => {
     const map = new Map<CommandGroup, Command[]>();
     for (const cmd of filtered) {
-      // 无搜索词时已固定/最近使用单独置顶，避免重复出现
-      if (!query.trim() && shownSpecialIds.has(cmd.id)) continue;
+      // 已固定/最近使用单独置顶，避免重复出现（搜索时同样排除）
+      if (shownSpecialIds.has(cmd.id)) continue;
       const arr = map.get(cmd.group) ?? [];
       arr.push(cmd);
       map.set(cmd.group, arr);
     }
     return GROUP_ORDER.filter((g) => map.has(g)).map((g) => ({ group: g, items: map.get(g)! }));
-  }, [filtered, query, shownSpecialIds]);
+  }, [filtered, shownSpecialIds]);
 
   // 扁平化用于键盘索引（已固定 → 最近使用 → 分组）
   const flat = React.useMemo(
@@ -212,7 +212,7 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
               className="min-w-0 flex-1 rounded bg-transparent text-sm placeholder:text-muted-foreground"
               data-testid="command-input"
             />
-            {recentCommands.length > 0 && (
+            {!query.trim() && recentCommands.length > 0 && (
               <button
                 type="button"
                 data-testid="command-recent-clear"

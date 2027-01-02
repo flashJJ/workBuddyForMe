@@ -16,6 +16,8 @@ vi.mock('./use-commands', () => ({
     { id: 'conv:new', label: '新建会话', group: 'conversation', action: vi.fn() },
     { id: 'nav:approvals', label: '审批中心', group: 'navigation', action: vi.fn() },
     { id: 'nav:settings', label: '前往设置', group: 'navigation', action: vi.fn() },
+    { id: 'nav:tasks', label: '前往任务', group: 'navigation', action: vi.fn() },
+    { id: 'nav:chat', label: '前往对话', group: 'navigation', action: vi.fn() },
     { id: 'set:theme', label: '切换主题', group: 'settings', action: vi.fn() },
     { id: 'test:nine', label: '第九条', group: 'help', action: vi.fn() },
   ],
@@ -176,5 +178,32 @@ describe('命令面板执行后统一关闭（避免浮层被 z-70 面板遮挡�
     expect(
       screen.getByRole('combobox', { name: '搜索并执行命令' }),
     ).toHaveAttribute('aria-controls', listbox.id);
+  });
+
+  it('搜索态固定/最近加权：匹配的已固定与最近命令排在普通分组之前，其余匹配仍按分组', async () => {
+    renderWithProviders(<CommandPalette open onOpenChange={vi.fn()} navigate={vi.fn()} />);
+    await screen.findByTestId('command-input');
+
+    // 固定「前往对话」；再执行「前往设置」使其成为最近使用
+    fireEvent.click(screen.getByTestId('command-item-nav:chat'));
+    fireEvent.click(screen.getByTestId('command-pin-nav:chat'));
+    fireEvent.click(screen.getByTestId('command-item-nav:settings'));
+    fireEvent.change(screen.getByTestId('command-input'), { target: { value: '前往' } });
+
+    const options = screen.getAllByRole('option').map((item) => item.getAttribute('data-testid'));
+    expect(options).toEqual([
+      'command-item-nav:chat',
+      'command-item-nav:settings',
+      'command-item-nav:tasks',
+    ]);
+    const pinned = screen.getByTestId('command-pinned');
+    const recent = screen.getByTestId('command-recent');
+    expect(within(pinned).getByTestId('command-item-nav:chat')).toBeInTheDocument();
+    expect(within(recent).getByTestId('command-item-nav:settings')).toBeInTheDocument();
+    expect(within(pinned).queryByTestId('command-item-nav:tasks')).not.toBeInTheDocument();
+    expect(within(recent).queryByTestId('command-item-nav:tasks')).not.toBeInTheDocument();
+    expect(screen.getByTestId('command-item-nav:tasks')).toBeInTheDocument();
+    // 搜索态不显示「清空最近」按钮（避免在结果列表中途清空最近历史）
+    expect(screen.queryByTestId('command-recent-clear')).not.toBeInTheDocument();
   });
 });
