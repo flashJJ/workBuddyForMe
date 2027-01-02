@@ -13,7 +13,10 @@ import { DocumentViewerDialog } from '@/features/document-viewer';
 import { DocumentListRow } from './document-list/document-list-row';
 import {
   countDocumentFilters,
+  countDocumentSources,
   filterDocuments,
+  type DocumentSort,
+  type DocumentSourceFilter,
   type DocumentStatusFilter,
 } from './document-list/document-list-filter';
 import { DocumentListToolbar } from './document-list/document-list-toolbar';
@@ -32,6 +35,8 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
   const [rebuilding, setRebuilding] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<DocumentStatusFilter>('all');
+  const [sourceFilter, setSourceFilter] = React.useState<DocumentSourceFilter>('all');
+  const [sort, setSort] = React.useState<DocumentSort>('default');
   const located = React.useRef<string | null>(null);
   React.useEffect(() => {
     const key = `${kbId}:${initialDocumentId ?? ''}`;
@@ -47,21 +52,35 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
 
   const allDocuments = React.useMemo(() => documents ?? [], [documents]);
   const statusCounts = React.useMemo(() => countDocumentFilters(allDocuments), [allDocuments]);
+  const sourceCounts = React.useMemo(() => countDocumentSources(allDocuments), [allDocuments]);
   const visibleDocuments = React.useMemo(
-    () => filterDocuments(allDocuments, { query, status: statusFilter }),
-    [allDocuments, query, statusFilter],
+    () =>
+      filterDocuments(allDocuments, {
+        query,
+        status: statusFilter,
+        source: sourceFilter,
+        sort,
+      }),
+    [allDocuments, query, statusFilter, sourceFilter, sort],
   );
 
-  // 切换知识库时清空搜索/筛选，避免条件带到另一个库
+  // 切换知识库时清空搜索/筛选/排序，避免条件带到另一个库
   React.useEffect(() => {
     setQuery('');
     setStatusFilter('all');
+    setSourceFilter('all');
+    setSort('default');
   }, [kbId]);
 
   // 当前状态因删除/刷新清空后自动回到「全部状态」
   React.useEffect(() => {
     if (statusFilter !== 'all' && statusCounts[statusFilter] === 0) setStatusFilter('all');
   }, [statusCounts, statusFilter]);
+
+  // 当前来源的文档被删空/刷新后自动回到「全部来源」
+  React.useEffect(() => {
+    if (sourceFilter !== 'all' && sourceCounts[sourceFilter] === 0) setSourceFilter('all');
+  }, [sourceCounts, sourceFilter]);
 
   const remove = async (document: DocumentRecord) => {
     if (
@@ -111,6 +130,7 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
   const clearFilters = () => {
     setQuery('');
     setStatusFilter('all');
+    setSourceFilter('all');
   };
 
   return (
@@ -126,6 +146,11 @@ export function DocumentList({ kbId, documents, loading, initialDocumentId = nul
         status={statusFilter}
         onStatusChange={setStatusFilter}
         statusCounts={statusCounts}
+        source={sourceFilter}
+        onSourceChange={setSourceFilter}
+        sourceCounts={sourceCounts}
+        sort={sort}
+        onSortChange={setSort}
         shown={visibleDocuments.length}
         total={allDocuments.length}
       />

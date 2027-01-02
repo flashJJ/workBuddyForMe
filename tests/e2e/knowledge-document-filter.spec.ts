@@ -34,7 +34,13 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
     indexedAt: '2027-01-02T00:01:00.000Z',
   };
   const documents = [
-    { ...base, id: 'e2e-doc-handbook', filename: '产品手册.md', status: 'indexed' },
+    {
+      ...base,
+      id: 'e2e-doc-handbook',
+      filename: '产品手册.md',
+      status: 'indexed',
+      createdAt: '2027-01-01T00:00:00.000Z',
+    },
     {
       ...base,
       id: 'e2e-doc-web',
@@ -43,6 +49,8 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
       source: 'webpage',
       sourceUrl: 'https://example.com/release',
       status: 'indexed',
+      chunkCount: 5,
+      createdAt: '2027-01-05T00:00:00.000Z',
     },
     {
       ...base,
@@ -52,6 +60,7 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
       status: 'pending',
       chunkCount: 0,
       indexedAt: null,
+      createdAt: '2027-01-03T00:00:00.000Z',
     },
     {
       ...base,
@@ -62,6 +71,7 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
       errorMessage: '无法解析文档',
       chunkCount: 0,
       indexedAt: null,
+      createdAt: '2027-01-04T00:00:00.000Z',
     },
     {
       ...base,
@@ -70,6 +80,7 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
       status: 'indexed',
       parseVersion: 0,
       chunkCount: 0,
+      createdAt: '2027-01-02T00:00:00.000Z',
     },
   ];
   await page.route('**/api/knowledge-bases/*/documents', async (route) => {
@@ -122,6 +133,40 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
   await expect(rows).toHaveCount(5);
   await expect(page.getByTestId('document-search')).toHaveValue('');
   await expect(statusSelect).toHaveValue('all');
+
+  // 来源筛选：选项带计数；仅网页剪藏；与状态组合无匹配后清除筛选恢复全部
+  const sourceSelect = page.getByTestId('document-source-filter');
+  await expect(sourceSelect.locator('option')).toHaveCount(3);
+  await expect(sourceSelect).toHaveValue('all');
+  await sourceSelect.selectOption('webpage');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-document-id', 'e2e-doc-web');
+  await expect(page.getByTestId('document-result-count')).toHaveText('显示 1 / 5 篇');
+  await sourceSelect.selectOption('upload');
+  await expect(rows).toHaveCount(4);
+  await statusSelect.selectOption('failed');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-document-id', 'e2e-doc-failed');
+  await sourceSelect.selectOption('webpage');
+  await expect(page.getByTestId('document-filtered-empty')).toBeVisible();
+  await expect(page.getByTestId('document-result-count')).toHaveText('显示 0 / 5 篇');
+  await page.getByTestId('document-clear-filters').click();
+  await expect(rows).toHaveCount(5);
+  await expect(sourceSelect).toHaveValue('all');
+  await expect(statusSelect).toHaveValue('all');
+
+  // 排序：最近上传 / 分块最多只重排当前结果；恢复默认回到服务端顺序
+  const sortSelect = page.getByTestId('document-sort');
+  await expect(sortSelect.locator('option')).toHaveCount(4);
+  await sortSelect.selectOption('newest');
+  await expect(rows.nth(0)).toHaveAttribute('data-document-id', 'e2e-doc-web');
+  await expect(rows.nth(1)).toHaveAttribute('data-document-id', 'e2e-doc-failed');
+  await expect(rows.nth(4)).toHaveAttribute('data-document-id', 'e2e-doc-handbook');
+  await sortSelect.selectOption('chunks');
+  await expect(rows.nth(0)).toHaveAttribute('data-document-id', 'e2e-doc-web');
+  await expect(rows.nth(1)).toHaveAttribute('data-document-id', 'e2e-doc-handbook');
+  await sortSelect.selectOption('default');
+  await expect(rows.nth(0)).toHaveAttribute('data-document-id', 'e2e-doc-handbook');
 
   // UX-04：知识库行编辑/删除不再依赖 hover（常驻可见），键盘 Tab 可聚焦并打开编辑弹窗
   const kbActions = page.getByTestId(`kb-row-actions-${kbId}`);

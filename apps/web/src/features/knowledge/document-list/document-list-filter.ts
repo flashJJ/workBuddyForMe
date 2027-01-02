@@ -1,5 +1,9 @@
 import type { DocumentRecord } from '@wbfm/shared/types';
-import { DOCUMENT_PARSE_VERSION, type DocumentStatus } from '@wbfm/shared/constants';
+import {
+  DOCUMENT_PARSE_VERSION,
+  type DocumentSource,
+  type DocumentStatus,
+} from '@wbfm/shared/constants';
 import type { MessageKey } from '@wbfm/shared/i18n';
 
 export type DocumentStatusFilter = 'all' | DocumentStatus | 'stale';
@@ -24,9 +28,36 @@ export const DOCUMENT_STATUS_FILTER_KEYS: Record<DocumentStatusFilter, MessageKe
   stale: 'knowledge.documents.statusStale',
 };
 
+export type DocumentSourceFilter = 'all' | DocumentSource;
+
+export const DOCUMENT_SOURCE_FILTERS: readonly DocumentSourceFilter[] = [
+  'all',
+  'upload',
+  'webpage',
+];
+
+export const DOCUMENT_SOURCE_FILTER_KEYS: Record<DocumentSourceFilter, MessageKey> = {
+  all: 'knowledge.documents.sourceAll',
+  upload: 'knowledge.documents.sourceUpload',
+  webpage: 'knowledge.documents.sourceWebpage',
+};
+
+export type DocumentSort = 'default' | 'newest' | 'name' | 'chunks';
+
+export const DOCUMENT_SORTS: readonly DocumentSort[] = ['default', 'newest', 'name', 'chunks'];
+
+export const DOCUMENT_SORT_KEYS: Record<DocumentSort, MessageKey> = {
+  default: 'knowledge.documents.sortDefault',
+  newest: 'knowledge.documents.sortNewest',
+  name: 'knowledge.documents.sortName',
+  chunks: 'knowledge.documents.sortChunks',
+};
+
 export interface DocumentListQuery {
   query: string;
   status: DocumentStatusFilter;
+  source?: DocumentSourceFilter;
+  sort?: DocumentSort;
 }
 
 const SEARCH_FIELDS: ReadonlyArray<keyof DocumentRecord> = [
@@ -85,15 +116,51 @@ export function countDocumentFilters(
   return counts;
 }
 
-/** 状态 + 搜索组合过滤；保持服务端顺序 */
+/** 来源计数（全部 / 本地上传 / 网页剪藏），用于工具栏选项与当前来源清空后的自动回退 */
+export function countDocumentSources(
+  documents: DocumentRecord[],
+): Record<DocumentSourceFilter, number> {
+  const counts: Record<DocumentSourceFilter, number> = {
+    all: documents.length,
+    upload: 0,
+    webpage: 0,
+  };
+  for (const document of documents) counts[document.source] += 1;
+  return counts;
+}
+
+function createdAtMs(document: DocumentRecord): number {
+  const parsed = Date.parse(document.createdAt);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/** 文档排序（2027-01-03）：默认保持服务端顺序；最近上传/名称/分块最多仅在当前结果集内重排 */
+export function sortDocuments(documents: DocumentRecord[], sort: DocumentSort): DocumentRecord[] {
+  if (sort === 'default') return documents;
+  const sorted = [...documents];
+  if (sort === 'newest') {
+    sorted.sort((a, b) => createdAtMs(b) - createdAtMs(a));
+  } else if (sort === 'name') {
+    sorted.sort((a, b) =>
+      a.filename.localeCompare(b.filename, 'zh-CN', { numeric: true, sensitivity: 'base' }),
+    );
+  } else if (sort === 'chunks') {
+    sorted.sort((a, b) => b.chunkCount - a.chunkCount);
+  }
+  return sorted;
+}
+
+/** 搜索 + 状态 + 来源组合过滤后按 sort 排序；默认保持服务端顺序 */
 export function filterDocuments(
   documents: DocumentRecord[],
-  { query, status }: DocumentListQuery,
+  { query, status, source = 'all', sort = 'default' }: DocumentListQuery,
 ): DocumentRecord[] {
-  return documents.filter((document) => {
+  const filtered = documents.filter((document) => {
     const statusMatch =
       status === 'all' ||
       (status === 'stale' ? isStaleDocument(document) : document.status === status);
-    return statusMatch && matchesDocumentQuery(document, query);
+    const sourceMatch = source === 'all' || document.source === source;
+    return statusMatch && sourceMatch && matchesDocumentQuery(document, query);
   });
+  return sortDocuments(filtered, sort);
 }

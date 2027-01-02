@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentRecord } from '@wbfm/shared/types';
 import {
   countDocumentFilters,
+  countDocumentSources,
   filterDocuments,
   isStaleDocument,
   matchesDocumentQuery,
+  sortDocuments,
 } from '../document-list/document-list-filter';
 
 function doc(id: string, overrides: Partial<DocumentRecord> = {}): DocumentRecord {
@@ -101,5 +103,70 @@ describe('知识库文档筛选模型（2027-01-02）', () => {
       filterDocuments(all, { query: '旧版', status: 'pending' }).map((item) => item.id),
     ).toEqual(['stale-pending']);
     expect(filterDocuments(all, { query: '不存在', status: 'all' })).toEqual([]);
+  });
+
+  it('来源计数与来源筛选：全部/本地上传/网页剪藏，可与状态、搜索组合', () => {
+    expect(countDocumentSources(all)).toEqual({ all: 6, upload: 5, webpage: 1 });
+    expect(
+      filterDocuments(all, { query: '', status: 'all', source: 'webpage' }).map((item) => item.id),
+    ).toEqual(['web']);
+    expect(
+      filterDocuments(all, { query: '', status: 'all', source: 'upload' }).map((item) => item.id),
+    ).toEqual(['handbook', 'pending', 'failed', 'stale', 'stale-pending']);
+    expect(
+      filterDocuments(all, { query: '', status: 'indexed', source: 'webpage' }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['web']);
+    expect(
+      filterDocuments(all, { query: '说明 release', status: 'indexed', source: 'webpage' }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['web']);
+    expect(filterDocuments(all, { query: '', status: 'failed', source: 'webpage' })).toEqual([]);
+    // 未传 source/sort 时保持原有行为与服务端顺序
+    expect(filterDocuments(all, { query: '', status: 'all' }).map((item) => item.id)).toEqual([
+      'handbook',
+      'web',
+      'pending',
+      'failed',
+      'stale',
+      'stale-pending',
+    ]);
+  });
+
+  it('排序：默认保持服务端顺序；最近上传/名称/分块最多仅在当前结果集内重排', () => {
+    const sortable = [
+      doc('b', { filename: 'beta.md', createdAt: '2027-01-02T00:00:00.000Z', chunkCount: 2 }),
+      doc('a', { filename: 'alpha.md', createdAt: '2027-01-04T00:00:00.000Z', chunkCount: 5 }),
+      doc('c', { filename: 'gamma.md', createdAt: '2027-01-03T00:00:00.000Z', chunkCount: 6 }),
+      doc('d', {
+        filename: 'delta.html',
+        source: 'webpage',
+        createdAt: '2027-01-05T00:00:00.000Z',
+        chunkCount: 1,
+      }),
+    ];
+    expect(countDocumentSources(sortable)).toEqual({ all: 4, upload: 3, webpage: 1 });
+    expect(sortDocuments(sortable, 'default').map((item) => item.id)).toEqual(['b', 'a', 'c', 'd']);
+    expect(sortDocuments(sortable, 'newest').map((item) => item.id)).toEqual(['d', 'a', 'c', 'b']);
+    expect(sortDocuments(sortable, 'name').map((item) => item.id)).toEqual(['a', 'b', 'd', 'c']);
+    expect(sortDocuments(sortable, 'chunks').map((item) => item.id)).toEqual(['c', 'a', 'b', 'd']);
+    expect(
+      filterDocuments(sortable, {
+        query: '',
+        status: 'all',
+        source: 'upload',
+        sort: 'newest',
+      }).map((item) => item.id),
+    ).toEqual(['a', 'c', 'b']);
+    expect(
+      filterDocuments(sortable, {
+        query: 'beta',
+        status: 'all',
+        source: 'all',
+        sort: 'chunks',
+      }).map((item) => item.id),
+    ).toEqual(['b']);
   });
 });
