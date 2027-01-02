@@ -71,7 +71,10 @@ function KnowledgeBaseNav({
                 {kb.documentCount}
               </Badge>
             </button>
-            <span className="ml-1 hidden shrink-0 gap-1 group-hover:flex">
+            <span
+              className="ml-1 flex shrink-0 gap-1 opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              data-testid={`kb-row-actions-${kb.id}`}
+            >
               <button
                 type="button"
                 className="text-xs text-muted-foreground hover:text-foreground"
@@ -196,7 +199,14 @@ export function KnowledgePage({
       )}
 
       <main className="min-w-0 flex-1 overflow-y-auto">
-        {isError ? (
+        {isLoading ? (
+          <div
+            className="flex h-full items-center justify-center p-6"
+            data-testid="knowledge-loading"
+          >
+            <Spinner />
+          </div>
+        ) : isError ? (
           <ErrorState message={t('knowledge.loadError')} onRetry={() => void refetch()} />
         ) : !activeKb ? (
           <div className="flex h-full flex-col items-center justify-center p-6">

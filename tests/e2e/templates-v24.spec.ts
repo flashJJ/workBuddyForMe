@@ -106,6 +106,29 @@ test.describe('v2.4 模板可触达', () => {
       })
       .toBeGreaterThan(0);
 
+    // UX-04：流程卡编辑/删除不再仅 hover 可见；键盘 Tab 可聚焦并打开编辑弹窗
+    const flowList = await apiList<{ id: string; name: string }>(page, '/api/flows');
+    const copy = flowList.find((f) => f.name === '资料研究助手 副本');
+    expect(copy).toBeTruthy();
+    const card = page.getByTestId(`flow-card-${copy!.id}`);
+    await expect(card).toBeVisible();
+    const flowActions = page.getByTestId(`flow-actions-${copy!.id}`);
+    await expect(flowActions).toBeVisible();
+    const idleOpacity = Number(
+      await flowActions.evaluate((el) => getComputedStyle(el).opacity),
+    );
+    expect(idleOpacity).toBeGreaterThan(0);
+    await card.getByRole('link', { name: '资料研究助手 副本' }).focus();
+    await page.keyboard.press('Tab');
+    const flowEdit = card.getByRole('button', { name: '编辑流程 资料研究助手 副本' });
+    await expect(flowEdit).toBeFocused();
+    await expect(flowActions).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Enter');
+    const flowDialog = page.getByRole('dialog', { name: '编辑工作流信息' });
+    await expect(flowDialog).toBeVisible();
+    await flowDialog.getByRole('button', { name: '取消' }).click();
+    await expect(flowDialog).toHaveCount(0);
+
     await deleteByName(page, '/api/flows', (id) => `/api/flows/${id}`, '资料研究助手 副本');
   });
 

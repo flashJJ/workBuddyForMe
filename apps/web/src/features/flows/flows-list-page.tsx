@@ -166,7 +166,7 @@ function FlowCard({
   const intl = useIntl();
   const badge = STATUS_META[wf.status];
   return (
-    <li>
+    <li data-testid={`flow-card-${wf.id}`}>
       <Card className="group p-4 transition-shadow hover:shadow-md">
         <div className="flex items-start gap-3">
           <div className="rounded-md bg-primary/10 p-2 text-primary">
@@ -197,12 +197,16 @@ function FlowCard({
               ? t('flows.lastRun', { date: intl.formatCompactDateTime(wf.lastRunAt) })
               : t('flows.noRuns')}
           </span>
-          <div className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            className="ml-auto flex gap-1 opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            data-testid={`flow-actions-${wf.id}`}
+          >
             <Button
               variant="ghost"
               size="icon"
               className="h-7 w-7"
               onClick={onEdit}
+              aria-label={t('flows.editAria', { name: wf.name })}
               title={t('flows.editInfoTitle')}
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -212,6 +216,7 @@ function FlowCard({
               size="icon"
               className="h-7 w-7 text-muted-foreground hover:text-destructive"
               onClick={onDelete}
+              aria-label={t('flows.deleteAria', { name: wf.name })}
               title={t('common.actions.delete')}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -222,5 +227,4 @@ function FlowCard({
     </li>
   );
 }
-
 

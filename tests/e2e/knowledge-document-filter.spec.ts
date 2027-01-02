@@ -122,4 +122,25 @@ test('知识库文档搜索与状态筛选：多字段搜索、待重建/状态�
   await expect(rows).toHaveCount(5);
   await expect(page.getByTestId('document-search')).toHaveValue('');
   await expect(statusSelect).toHaveValue('all');
+
+  // UX-04：知识库行编辑/删除不再依赖 hover（常驻可见），键盘 Tab 可聚焦并打开编辑弹窗
+  const kbActions = page.getByTestId(`kb-row-actions-${kbId}`);
+  await expect(kbActions).toBeVisible();
+  const idleOpacity = Number(
+    await kbActions.evaluate((el) => getComputedStyle(el).opacity),
+  );
+  expect(idleOpacity).toBeGreaterThan(0);
+  await page
+    .getByTestId('kb-sidebar')
+    .getByRole('button', { name: /^E2E 文档筛选库/ })
+    .focus();
+  await page.keyboard.press('Tab');
+  const kbEdit = page.getByRole('button', { name: '编辑 E2E 文档筛选库' });
+  await expect(kbEdit).toBeFocused();
+  await expect(kbActions).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  const kbDialog = page.getByRole('dialog', { name: '编辑知识库' });
+  await expect(kbDialog).toBeVisible();
+  await kbDialog.getByRole('button', { name: '取消' }).click();
+  await expect(kbDialog).toHaveCount(0);
 });

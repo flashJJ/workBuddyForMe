@@ -14,6 +14,8 @@ export const zhFlows = {
   deleteTitle: '删除工作流',
   deleteConfirm: '删除工作流「{name}」？其全部版本与运行记录将被清除。',
   editInfoTitle: '编辑信息',
+  editAria: '编辑流程 {name}',
+  deleteAria: '删除流程 {name}',
   noDescription: '暂无描述',
   lastRun: '上次运行 {date}',
   noRuns: '尚无运行记录',
@@ -82,6 +84,8 @@ export const enFlows = {
   deleteConfirm:
     'Delete workflow “{name}”? All of its versions and run records will be removed.',
   editInfoTitle: 'Edit info',
+  editAria: 'Edit workflow {name}',
+  deleteAria: 'Delete workflow {name}',
   noDescription: 'No description yet',
   lastRun: 'Last run {date}',
   noRuns: 'No runs yet',
