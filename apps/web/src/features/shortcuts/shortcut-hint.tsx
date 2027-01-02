@@ -3,10 +3,8 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import {
-  formatBindingHint,
-  isDefaultShortcutBindings,
-} from '@/lib/shortcuts/shortcut-bindings';
+import { isDefaultShortcutBindings } from '@/lib/shortcuts/shortcut-bindings';
+import { formatBindingHint } from '@/lib/shortcuts/shortcut-format';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 import { openShortcutsOverlay } from './use-shortcuts-host';
 

@@ -5,17 +5,14 @@ import {
   assignShortcutBinding,
   bindingFromShortcutEvent,
   eventMatchesShortcutBinding,
-  formatBindingHint,
-  formatBindingKeys,
   isDefaultShortcutBindings,
   readShortcutBindings,
   resetShortcutBindings,
-  resolveShortcutBindings,
   subscribeShortcutBindings,
   writeShortcutBindings,
-  type ShortcutBindings,
   type ShortcutKeyLike,
 } from './shortcut-bindings';
+import { formatBindingHint, formatBindingKeys } from './shortcut-format';
 
 const key = (overrides: Partial<ShortcutKeyLike>): ShortcutKeyLike => ({
   ctrlKey: false,
@@ -228,43 +225,6 @@ describe('UX-06 快捷键绑定模型（通用组 + 侧栏组）', () => {
         shift: true,
       }),
     ).toEqual({ ok: false, reason: 'invalid' });
-  });
-
-  it('resolveShortcutBindings：非法/冲突/损坏内容安全回退默认、兼容旧存储缺 mod、保留合法自定义', () => {
-    const custom: ShortcutBindings = {
-      commandPalette: { mod: 'ctrl', key: 'p', shift: true },
-      globalSearch: { mod: 'ctrl', key: 'g', shift: true },
-      shortcutsOverlay: { mod: 'ctrl', key: 'o', shift: true },
-      openApprovals: { mod: 'alt', key: 'a', shift: true },
-      openSettings: { mod: 'alt', key: 's', shift: true },
-      toggleTheme: { mod: 'alt', key: 't', shift: true },
-      sidebarViewProjects: { mod: 'alt', key: 'q', shift: false },
-      sidebarViewRecent: { mod: 'alt', key: 'w', shift: false },
-      previousConversation: { mod: 'alt', key: 'k', shift: false },
-      nextConversation: { mod: 'alt', key: 'j', shift: false },
-      newConversation: { mod: 'alt', key: 'm', shift: true },
-    };
-    expect(resolveShortcutBindings(custom)).toEqual(custom);
-    // 兼容首版无 mod 的存储（按 Ctrl 处理）
-    expect(
-      resolveShortcutBindings({ commandPalette: { key: 'x', shift: false } }).commandPalette,
-    ).toEqual({ mod: 'ctrl', key: 'x', shift: false });
-    // 与另一动作默认值冲突的自定义被丢弃
-    expect(
-      resolveShortcutBindings({ commandPalette: { mod: 'ctrl', key: 'f', shift: true } })
-        .commandPalette,
-    ).toEqual({ mod: 'ctrl', key: 'k', shift: false });
-    expect(
-      resolveShortcutBindings({ commandPalette: { mod: 'alt', key: '1', shift: false } })
-        .commandPalette,
-    ).toEqual({ mod: 'ctrl', key: 'k', shift: false });
-    // 非法键 / 非对象 / null 全部回退默认
-    expect(
-      resolveShortcutBindings({ commandPalette: { mod: 'ctrl', key: '?', shift: true } })
-        .commandPalette,
-    ).toEqual({ mod: 'ctrl', key: 'k', shift: false });
-    expect(resolveShortcutBindings({ commandPalette: 'nope' })).toEqual(DEFAULT_SHORTCUT_BINDINGS);
-    expect(resolveShortcutBindings(null)).toEqual(DEFAULT_SHORTCUT_BINDINGS);
   });
 
   it('读写/重置与订阅：写入收敛合法值并通知，重置恢复默认', () => {

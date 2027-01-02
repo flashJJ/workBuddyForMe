@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { formatBindingHint } from '@/lib/shortcuts/shortcut-bindings';
+import { formatBindingHint } from '@/lib/shortcuts/shortcut-format';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 import { matchesShortcutAction } from '@/lib/shortcuts/window-shortcuts';
 import { GLOBAL_SEARCH_EVENT } from '@/features/global-search';

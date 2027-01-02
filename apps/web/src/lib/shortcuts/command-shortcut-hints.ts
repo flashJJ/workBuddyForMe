@@ -1,8 +1,8 @@
 import {
-  formatBindingHint,
   type ShortcutActionId,
   type ShortcutBindings,
 } from './shortcut-bindings';
+import { formatBindingHint } from './shortcut-format';
 
 /** 支持键盘直达的命令：在命令面板行尾显示当前实际绑定（随自定义改键实时变化） */
 const COMMAND_SHORTCUT_ACTIONS: Partial<Record<string, ShortcutActionId>> = {

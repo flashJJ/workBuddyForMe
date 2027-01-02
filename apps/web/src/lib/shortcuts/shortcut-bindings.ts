@@ -6,7 +6,9 @@
  *   对话/命令面板/舞台等其余快捷键与系统级急停（Ctrl+Alt+Esc）保持固定（浮层内注明）；
  * - 持久化在 localStorage（与设置页收藏/最近一致），跨会话保留；
  * - 冲突检测：相同修饰族+键+Shift 不能被两个动作占用（Ctrl+K 与 Alt+K 不冲突）；
- * - 非法/冲突的存储内容在读取时安全回退默认，不阻断页面；旧存储缺 mod 时按 Ctrl 兼容读取。
+ * - 可单项恢复默认（restoreDefaultShortcutBinding）：默认键被其他动作占用时拒绝并指出占用者；
+ * - 非法/重复的存储内容在读取时安全回退默认，不阻断页面；合法且互不重复的自定义（含交换/接力默认键）完整保留；
+ *   旧存储缺 mod 时按 Ctrl 兼容读取。
  */
 
 export type ShortcutActionId =
@@ -128,21 +130,39 @@ function sanitizeBinding(raw: unknown): ShortcutBinding | null {
   return { mod, key, shift: key === '/' ? false : Boolean(value.shift) };
 }
 
-/** 读取/校验存储；非法或与其他动作冲突的条目回退默认值，保证所有动作始终可用且不重复 */
+/**
+ * 读取/校验存储：非法条目回退默认；先保留所有格式合法且互不重复的自定义（包括「A 改走 B 的默认键、
+ * B 同时改到别处」的接力，以及互换默认键），仅对重复键消解冲突——自身默认键优先，其次动作顺序靠前者，
+ * 其余回退默认后继续检查，保证所有动作始终可用且不重复。
+ */
 export function resolveShortcutBindings(raw: unknown): ShortcutBindings {
   const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const result: ShortcutBindings = { ...DEFAULT_SHORTCUT_BINDINGS };
-  const used = new Set<string>(SHORTCUT_ACTION_IDS.map((id) => signatureOf(result[id])));
   for (const action of SHORTCUT_ACTION_IDS) {
     const candidate = sanitizeBinding(source[action]);
-    if (!candidate) continue;
-    const currentSignature = signatureOf(result[action]);
-    const nextSignature = signatureOf(candidate);
-    if (nextSignature === currentSignature) continue;
-    if (used.has(nextSignature)) continue;
-    used.delete(currentSignature);
-    used.add(nextSignature);
-    result[action] = candidate;
+    if (candidate && signatureOf(candidate) !== signatureOf(DEFAULT_SHORTCUT_BINDINGS[action])) {
+      result[action] = candidate;
+    }
+  }
+  // 每轮至少让一个自定义项回退默认（自定义数单调减少），因此最多 len+1 轮必然稳定
+  for (let pass = 0; pass <= SHORTCUT_ACTION_IDS.length; pass += 1) {
+    const owners = new Map<string, ShortcutActionId[]>();
+    for (const action of SHORTCUT_ACTION_IDS) {
+      const signature = signatureOf(result[action]);
+      owners.set(signature, [...(owners.get(signature) ?? []), action]);
+    }
+    let changed = false;
+    for (const group of owners.values()) {
+      if (group.length < 2) continue;
+      const keep =
+        group.find((action) => isShortcutActionDefault(result, action)) ?? group[0];
+      for (const action of group) {
+        if (action === keep) continue;
+        result[action] = DEFAULT_SHORTCUT_BINDINGS[action];
+        changed = true;
+      }
+    }
+    if (!changed) break;
   }
   return result;
 }
@@ -177,6 +197,14 @@ export function assignShortcutBinding(
     }
   }
   return { ok: true, bindings: { ...bindings, [action]: next } };
+}
+
+/** 将单个动作恢复为默认绑定；默认键被其他动作占用时返回 conflict（不改动其他动作） */
+export function restoreDefaultShortcutBinding(
+  bindings: ShortcutBindings,
+  action: ShortcutActionId,
+): ShortcutBindingUpdateResult {
+  return assignShortcutBinding(bindings, action, DEFAULT_SHORTCUT_BINDINGS[action]);
 }
 
 const listeners = new Set<() => void>();
@@ -216,30 +244,14 @@ export function resetShortcutBindings(storage: Pick<Storage, 'removeItem'> | nul
   notifyShortcutBindings();
 }
 
+/** 某动作当前是否使用默认绑定 */
+export function isShortcutActionDefault(
+  bindings: ShortcutBindings,
+  action: ShortcutActionId,
+): boolean {
+  return signatureOf(bindings[action]) === signatureOf(DEFAULT_SHORTCUT_BINDINGS[action]);
+}
+
 export function isDefaultShortcutBindings(bindings: ShortcutBindings): boolean {
-  return SHORTCUT_ACTION_IDS.every(
-    (action) => signatureOf(bindings[action]) === signatureOf(DEFAULT_SHORTCUT_BINDINGS[action]),
-  );
-}
-
-const displayKey = (key: string) => {
-  if (key === 'arrowup') return '↑';
-  if (key === 'arrowdown') return '↓';
-  return key === '/' ? '/' : key.toUpperCase();
-};
-
-/** 浮层展示格式：`Ctrl + Shift + F` / `Alt + Shift + N`（默认值与 shared KEYBOARD_SHORTCUTS 文案完全一致） */
-export function formatBindingKeys(binding: ShortcutBinding): string {
-  const modifier = binding.mod === 'alt' ? 'Alt' : 'Ctrl';
-  return `${modifier} + ${binding.shift ? 'Shift + ' : ''}${displayKey(binding.key)}`;
-}
-
-/** 提示文案格式：非 mac `Ctrl+K` / `Alt+Shift+N`；mac `⌘K` / `⌥⇧N` */
-export function formatBindingHint(binding: ShortcutBinding, isMac: boolean): string {
-  const key = displayKey(binding.key);
-  if (binding.mod === 'alt') {
-    return isMac ? `⌥${binding.shift ? '⇧' : ''}${key}` : `Alt+${binding.shift ? 'Shift+' : ''}${key}`;
-  }
-  if (isMac) return `⌘${binding.shift ? '⇧' : ''}${key}`;
-  return `Ctrl+${binding.shift ? 'Shift+' : ''}${key}`;
+  return SHORTCUT_ACTION_IDS.every((action) => isShortcutActionDefault(bindings, action));
 }

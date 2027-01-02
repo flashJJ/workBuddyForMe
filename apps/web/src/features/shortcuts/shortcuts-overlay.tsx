@@ -8,17 +8,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { KEYBOARD_SHORTCUTS } from '@wbfm/shared/constants';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import {
   assignShortcutBinding,
   bindingFromShortcutEvent,
+  isShortcutActionDefault,
   isDefaultShortcutBindings,
   resetShortcutBindings,
+  restoreDefaultShortcutBinding,
   writeShortcutBindings,
   type ShortcutActionId,
 } from '@/lib/shortcuts/shortcut-bindings';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
+import { ACTION_BY_LABEL_KEY, ACTION_LABEL_KEYS } from './shortcut-action-labels';
 import { ShortcutsBackupActions } from './shortcuts-backup-actions';
 import { ShortcutsOverlayRow } from './shortcuts-overlay-row';
 
@@ -29,38 +31,10 @@ interface Props {
   editRequest?: number;
 }
 
-const ACTION_LABEL_KEYS: Record<ShortcutActionId, MessageKey> = {
-  commandPalette: 'shortcuts.items.commandPalette',
-  globalSearch: 'shortcuts.items.globalSearch',
-  shortcutsOverlay: 'shortcuts.items.shortcutsOverlay',
-  openApprovals: 'shortcuts.items.openApprovals',
-  openSettings: 'shortcuts.items.openSettings',
-  toggleTheme: 'shortcuts.items.toggleTheme',
-  sidebarViewProjects: 'shortcuts.items.sidebarViewProjects',
-  sidebarViewRecent: 'shortcuts.items.sidebarViewRecent',
-  previousConversation: 'shortcuts.items.previousConversation',
-  nextConversation: 'shortcuts.items.nextConversation',
-  newConversation: 'shortcuts.items.newConversation',
-};
-
-const ACTION_BY_LABEL_KEY: Partial<Record<MessageKey, ShortcutActionId>> = {
-  'shortcuts.items.commandPalette': 'commandPalette',
-  'shortcuts.items.globalSearch': 'globalSearch',
-  'shortcuts.items.shortcutsOverlay': 'shortcutsOverlay',
-  'shortcuts.items.openApprovals': 'openApprovals',
-  'shortcuts.items.openSettings': 'openSettings',
-  'shortcuts.items.toggleTheme': 'toggleTheme',
-  'shortcuts.items.sidebarViewProjects': 'sidebarViewProjects',
-  'shortcuts.items.sidebarViewRecent': 'sidebarViewRecent',
-  'shortcuts.items.previousConversation': 'previousConversation',
-  'shortcuts.items.nextConversation': 'nextConversation',
-  'shortcuts.items.newConversation': 'newConversation',
-};
-
 /**
  * 快捷键浮层（v1.2 M5，Ctrl+/；UX-06 可自定义）：
  * 数据来自 KEYBOARD_SHORTCUTS 共享常量；通用组 6 项与侧栏组 5 项显示并编辑当前实际绑定
- * （localStorage 持久化，冲突/非法键拒绝，可恢复默认）。
+ * （localStorage 持久化，冲突/非法键拒绝，可单项恢复或全部恢复默认，可导出/导入配置）。
  * 对话/命令面板/舞台快捷键与急停（Ctrl+Alt+Esc）保持固定；急停为唯一系统级全局热键。
  */
 export function ShortcutsOverlay({ open, onOpenChange, editRequest = 0 }: Props) {
@@ -146,6 +120,25 @@ export function ShortcutsOverlay({ open, onOpenChange, editRequest = 0 }: Props)
     setNotice(null);
   };
 
+  const restore = (action: ShortcutActionId) => {
+    const result = restoreDefaultShortcutBinding(bindings, action);
+    setRecording(null);
+    if (!result.ok) {
+      setNotice(null);
+      setError(
+        result.reason === 'conflict' && result.conflictWith
+          ? t('shortcuts.customize.restoreConflict', {
+              action: t(ACTION_LABEL_KEYS[result.conflictWith]),
+            })
+          : t('shortcuts.customize.invalid'),
+      );
+      return;
+    }
+    writeShortcutBindings(window.localStorage, result.bindings);
+    setError(null);
+    setNotice(t('shortcuts.customize.restored', { action: t(ACTION_LABEL_KEYS[action]) }));
+  };
+
   const customized = !isDefaultShortcutBindings(bindings);
 
   return (
@@ -172,16 +165,21 @@ export function ShortcutsOverlay({ open, onOpenChange, editRequest = 0 }: Props)
                       binding={binding}
                       editing={editing}
                       recording={Boolean(action && recording === action)}
+                      customized={Boolean(action && !isShortcutActionDefault(bindings, action))}
                       labels={{
                         item: t(item.labelKey),
                         change: t('shortcuts.customize.change'),
                         recording: t('shortcuts.customize.recording'),
+                        restore: t('shortcuts.customize.restoreAction', {
+                          action: t(item.labelKey),
+                        }),
                       }}
                       onRecord={(target) => {
                         setRecording(target);
                         setError(null);
                         setNotice(null);
                       }}
+                      onRestore={restore}
                     />
                   );
                 })}

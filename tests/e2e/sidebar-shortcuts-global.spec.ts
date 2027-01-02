@@ -138,4 +138,60 @@ test.describe('侧栏快捷键全局化', () => {
     await page.getByTestId('shortcuts-reset').click();
     await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + T');
   });
+
+  test('快捷键单项恢复默认：接力改键持久化、冲突提示、释放后恢复并保留其他自定义', async ({
+    page,
+  }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+/');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    await page.getByTestId('shortcuts-edit-toggle').click();
+
+    // 快捷键浮层改到 Ctrl+Shift+O，释放 Ctrl+/；全局检索接管 Ctrl+/；切换主题改为 Alt+Shift+M
+    await page.getByTestId('shortcuts-record-shortcutsOverlay').click();
+    await page.keyboard.press('Control+Shift+O');
+    await expect(page.getByTestId('shortcut-keys-shortcutsOverlay')).toHaveText('Ctrl + Shift + O');
+    await page.getByTestId('shortcuts-record-globalSearch').click();
+    await page.keyboard.press('Control+/');
+    await expect(page.getByTestId('shortcut-keys-globalSearch')).toHaveText('Ctrl + /');
+    await page.getByTestId('shortcuts-record-toggleTheme').click();
+    await page.keyboard.press('Alt+Shift+M');
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + M');
+
+    // 刷新后接力改键仍保留（自定义键在存储读取校验中不被默认值抢回）
+    await page.reload();
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+Shift+O');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    await page.getByTestId('shortcuts-edit-toggle').click();
+    await expect(page.getByTestId('shortcut-keys-globalSearch')).toHaveText('Ctrl + /');
+    await expect(page.getByTestId('shortcut-keys-shortcutsOverlay')).toHaveText('Ctrl + Shift + O');
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + M');
+
+    // 恢复快捷键浮层默认 Ctrl+/ 会与全局检索冲突；提示且不改动任何绑定
+    await page.getByTestId('shortcuts-restore-shortcutsOverlay').click();
+    await expect(page.getByTestId('shortcuts-error')).toContainText(
+      '无法恢复默认：该键位已被「打开全局检索」占用',
+    );
+    await expect(page.getByTestId('shortcut-keys-shortcutsOverlay')).toHaveText('Ctrl + Shift + O');
+
+    // 先恢复占用者（全局检索回到 Ctrl+Shift+F），再恢复快捷键浮层；其余自定义保留
+    await page.getByTestId('shortcuts-restore-globalSearch').click();
+    await expect(page.getByTestId('shortcut-keys-globalSearch')).toHaveText('Ctrl + Shift + F');
+    await expect(page.getByTestId('shortcuts-notice')).toContainText(
+      '已恢复「打开全局检索」的默认快捷键',
+    );
+    await expect(page.getByTestId('shortcuts-error')).toHaveCount(0);
+    await page.getByTestId('shortcuts-restore-shortcutsOverlay').click();
+    await expect(page.getByTestId('shortcut-keys-shortcutsOverlay')).toHaveText('Ctrl + /');
+    await expect(page.getByTestId('shortcuts-notice')).toContainText(
+      '已恢复「查看快捷键」的默认快捷键',
+    );
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + M');
+
+    await page.getByTestId('shortcuts-restore-toggleTheme').click();
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + T');
+    await expect(page.getByTestId('shortcuts-restore-toggleTheme')).toHaveCount(0);
+  });
 });

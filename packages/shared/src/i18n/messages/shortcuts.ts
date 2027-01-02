@@ -13,7 +13,10 @@ export const zhShortcuts = {
   customize: {
     edit: '自定义',
     done: '完成',
-    reset: '恢复默认',
+    reset: '全部恢复默认',
+    restoreAction: '恢复「{action}」的默认快捷键',
+    restored: '已恢复「{action}」的默认快捷键',
+    restoreConflict: '无法恢复默认：该键位已被「{action}」占用，请先修改或恢复那一项',
     change: '修改',
     export: '导出配置',
     import: '导入配置',
@@ -26,7 +29,7 @@ export const zhShortcuts = {
     invalid: '仅支持 Ctrl/Cmd + 字母、数字 或 /（可加 Shift）',
     conflict: '与「{action}」冲突，请换一个组合键',
     fixedNote:
-      '可自定义：通用组（命令面板 / 全局检索 / 快捷键浮层 / 审批中心 / 设置 / 切换主题）与侧栏组（项目/最近视图、上/下一条会话、新建对话）；对话/命令面板/舞台快捷键与急停固定。',
+      '可自定义：通用组（命令面板 / 全局检索 / 快捷键浮层 / 审批中心 / 设置 / 切换主题）与侧栏组（项目/最近视图、上/下一条会话、新建对话）；对话/命令面板/舞台快捷键与急停固定。已自定义的动作可点 ↺ 恢复此项默认。',
   },
   groups: {
     global: '通用',
@@ -77,7 +80,11 @@ export const enShortcuts = {
   customize: {
     edit: 'Customize',
     done: 'Done',
-    reset: 'Reset to defaults',
+    reset: 'Reset all to defaults',
+    restoreAction: 'Restore the default shortcut for "{action}"',
+    restored: 'Restored the default shortcut for "{action}"',
+    restoreConflict:
+      'Cannot restore default: the key is now used by "{action}". Change or restore that shortcut first.',
     change: 'Change',
     export: 'Export',
     import: 'Import',
@@ -90,7 +97,7 @@ export const enShortcuts = {
     invalid: 'Use Ctrl/Cmd + a letter, digit, or / (Shift optional)',
     conflict: 'Conflicts with "{action}". Choose another combination.',
     fixedNote:
-      'Customizable: General group (command palette / global search / shortcuts overlay / approvals / settings / toggle theme) and Sidebar group (Projects/Recent view, previous/next conversation, new conversation). Chat, command-palette, stage shortcuts and emergency stop stay fixed.',
+      'Customizable: General group (command palette / global search / shortcuts overlay / approvals / settings / toggle theme) and Sidebar group (Projects/Recent view, previous/next conversation, new conversation). Chat, command-palette, stage shortcuts and emergency stop stay fixed. Use ↺ on a customized action to restore only that default.',
   },
   groups: {
     global: 'General',
