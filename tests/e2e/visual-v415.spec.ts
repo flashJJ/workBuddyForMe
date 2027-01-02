@@ -14,7 +14,9 @@ test.beforeAll(async ({ request }) => {
  * 排除项：WebGL/VRM/Live2D 舞台、透明桌宠窗、会议舞台——这些区域受显卡与动画影响，
  * 截图噪声大于收益，留给人工巡检或后续 L2。
  *
- * 基线只在 Linux/CI 生成并提交；本地默认跳过，需 `WBFM_VISUAL=1` 才运行。
+ * 跨平台基线（ENG-04，2027-01-02）：Linux（`-linux.png`，Ubuntu CI 生成）与 Windows
+ * （`-win32.png`，Windows 本机生成并复跑校验，`visual.yml` windows-latest 同平台校验）；
+ * macOS 基线尚未生成。本地默认跳过，需 `WBFM_VISUAL=1` 才运行；更新基线用 `--update-snapshots`。
  */
 
 const ENABLED = process.env.WBFM_VISUAL === '1';
@@ -26,7 +28,7 @@ interface Envelope<T> {
   data: T;
 }
 
-test.skip(!ENABLED, '视觉巡检需 WBFM_VISUAL=1（基线在 Linux/CI 生成）');
+test.skip(!ENABLED, '视觉巡检需 WBFM_VISUAL=1（基线在 Linux/Windows CI 生成）');
 test.use({ viewport: { width: 1280, height: 800 } });
 
 test.describe.serial('v4.15 视觉巡检 L1', () => {

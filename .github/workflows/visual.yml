@@ -1,7 +1,8 @@
 name: Visual Regression
 
 # 专用视觉巡检：只做构建 + 截图，绕开长链路验收。
-# 首次运行会生成 Linux 基线，之后用于比对；手工触发，避免日常 CI 成本。
+# 2027-01-02 ENG-04：跨平台基线——Ubuntu（-linux.png）与 Windows（-win32.png）各跑一遍；
+# 首次运行会生成对应平台基线，之后用于比对；手工触发，避免日常 CI 成本。macOS 尚未生成基线。
 on:
   workflow_dispatch:
 
@@ -14,8 +15,13 @@ concurrency:
 
 jobs:
   visual:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: "visual (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     # P1 CI load: manual visual must not overlap with CI/Nightly Playwright.
     concurrency:
       group: heavy-playwright-${{ github.ref }}
@@ -61,7 +67,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: visual-diff
+          name: visual-diff-${{ matrix.os }}
           path: |
             tests/e2e/visual-v415.spec.ts-snapshots
             apps/web/test-results
