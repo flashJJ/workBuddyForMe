@@ -14,11 +14,13 @@ import {
   FileText,
   Keyboard,
   SlidersHorizontal,
+  ShieldAlert,
   type LucideIcon,
 } from 'lucide-react';
 import type { Command } from '@wbfm/shared/command';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useConversationMutations } from '@/lib/hooks/chat';
+import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
 import { createHelpCommands } from './help-commands';
 import { openGlobalSearch } from '@/features/global-search';
 import { createNavigationAndCreateCommands } from './navigation-commands';
@@ -42,6 +44,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
   const conversationMutations = useConversationMutations();
   const toast = useToast();
   const { t } = useI18n();
+  const { count: pendingApprovalCount } = usePendingApprovals();
 
   return React.useMemo<Command[]>(() => {
     const firstAssistantId = assistants?.[0]?.id;
@@ -66,7 +69,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
         openSettings,
         notify: (message) => toast.info(message),
       }),
-      ...createNavigationAndCreateCommands({ t, navigate }),
+      ...createNavigationAndCreateCommands({ t, navigate, pendingApprovals: pendingApprovalCount }),
 
       // ── 会话 ──
       {
@@ -168,13 +171,14 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
     ];
 
     return commands;
-  }, [assistants, conversationMutations, navigate, close, toast, t]);
+  }, [assistants, conversationMutations, navigate, close, toast, t, pendingApprovalCount]);
 }
 
 /** 命令图标映射（按 id 取，用于面板渲染） */
 export const COMMAND_ICONS: Record<string, LucideIcon> = {
   'nav:chat': MessageSquarePlus,
   'nav:tasks': ClipboardList,
+  'nav:approvals': ShieldAlert,
   'nav:flows': Workflow,
   'nav:knowledge': Library,
   'nav:assistants': Bot,

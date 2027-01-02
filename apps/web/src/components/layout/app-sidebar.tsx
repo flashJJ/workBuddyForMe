@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { getPetBridge } from '@/features/pet/bridge';
 import { useCapabilityReadiness } from '@/features/capability-center';
+import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { DemoModeBadge } from './demo-mode-badge';
 import {
@@ -25,6 +26,8 @@ export function AppSidebar() {
   const [petReady, setPetReady] = React.useState(false);
   const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
   const { data: readiness } = useCapabilityReadiness();
+  const { count: pendingApprovalCount } = usePendingApprovals();
+  const approvalBadgeText = pendingApprovalCount > 99 ? '99+' : String(pendingApprovalCount);
 
   React.useEffect(() => {
     setPetReady(Boolean(getPetBridge()));
@@ -57,11 +60,18 @@ export function AppSidebar() {
   const renderItem = (item: NavItem) => {
     const active = pathname.startsWith(item.href);
     const Icon = item.icon;
+    const approvalCount = item.href === '/approvals' ? pendingApprovalCount : 0;
+    const label = t(item.labelKey);
+    const pendingLabel =
+      approvalCount > 0 ? t('nav.approvals.pendingAria', { count: approvalCount }) : undefined;
+    const pendingText =
+      approvalCount > 0 ? t('nav.approvals.pending', { count: approvalCount }) : undefined;
     return (
       <Link
         key={item.href}
         href={item.href}
-        title={t(item.labelKey)}
+        title={pendingText ? `${label} · ${pendingText}` : label}
+        aria-describedby={pendingLabel ? 'sidebar-pending-approvals-desc' : undefined}
         draggable={false}
         aria-current={active ? 'page' : undefined}
         className={cn(
@@ -71,8 +81,19 @@ export function AppSidebar() {
             : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
         )}
       >
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="hidden md:inline">{t(item.labelKey)}</span>
+        <span className="relative shrink-0">
+          <Icon className="h-4 w-4" />
+          {approvalCount > 0 && (
+            <span
+              data-testid="sidebar-approvals-badge"
+              aria-hidden="true"
+              className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
+            >
+              {approvalBadgeText}
+            </span>
+          )}
+        </span>
+        <span className="hidden md:inline">{label}</span>
       </Link>
     );
   };
@@ -87,6 +108,11 @@ export function AppSidebar() {
         <p className="hidden text-xs text-muted-foreground md:block">{t('common.brandTagline')}</p>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 md:px-3" aria-label={t('nav.mainNav')}>
+        {pendingApprovalCount > 0 && (
+          <span id="sidebar-pending-approvals-desc" className="sr-only">
+            {t('nav.approvals.pendingAria', { count: pendingApprovalCount })}
+          </span>
+        )}
         {PRIMARY_NAV_ITEMS.map(renderItem)}
 
         <button
@@ -94,6 +120,11 @@ export function AppSidebar() {
           onClick={toggleWorkbench}
           aria-expanded={workbenchOpen}
           aria-label={t(workbenchOpen ? 'nav.workbenchCollapse' : 'nav.workbenchExpand')}
+          aria-describedby={
+            !workbenchOpen && pendingApprovalCount > 0
+              ? 'sidebar-pending-approvals-desc'
+              : undefined
+          }
           title={t('nav.workbench')}
           data-testid="sidebar-workbench-toggle"
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:justify-between md:px-3"
@@ -106,6 +137,15 @@ export function AppSidebar() {
             <ChevronDown className="hidden h-3.5 w-3.5 md:block" />
           ) : (
             <ChevronRight className="hidden h-3.5 w-3.5 md:block" />
+          )}
+          {!workbenchOpen && pendingApprovalCount > 0 && (
+            <span
+              data-testid="sidebar-workbench-badge"
+              aria-hidden="true"
+              className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
+            >
+              {approvalBadgeText}
+            </span>
           )}
         </button>
         {workbenchOpen && (

@@ -31,6 +31,11 @@ export const zhCommandPalette = {
     usageSlashHint: '在对话输入框输入 / 即可查看可用快捷命令',
     navChat: { label: '前往对话', description: '进入对话页面' },
     navTasks: { label: '前往任务', description: '桌面任务与协作运行记录' },
+    navApprovals: {
+      label: '审批中心',
+      description: '等待你允许或拒绝的工具调用与流程人工节点',
+      pending: '{count} 项待审批',
+    },
     navFlows: { label: '前往工作流', description: '编排与试运行工作流' },
     navKnowledge: { label: '前往知识库', description: '管理文档与 RAG' },
     navAssistants: { label: '前往助手', description: '智能体与提示词预设' },
@@ -106,6 +111,11 @@ export const enCommandPalette = {
     usageSlashHint: 'Type / in the composer to see available quick commands',
     navChat: { label: 'Go to Chat', description: 'Open the chat page' },
     navTasks: { label: 'Go to Tasks', description: 'Desktop tasks and collaboration runs' },
+    navApprovals: {
+      label: 'Approvals',
+      description: 'Tool calls and flow human steps waiting for your decision',
+      pending: '{count} awaiting approval',
+    },
     navFlows: { label: 'Go to Flows', description: 'Build and test workflows' },
     navKnowledge: { label: 'Go to Knowledge', description: 'Manage documents and RAG' },
     navAssistants: { label: 'Go to Assistants', description: 'Agents and prompt presets' },

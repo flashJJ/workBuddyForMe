@@ -13,9 +13,10 @@ describe('帮助中心 HelpCenterPanel（v1.2 M5）', () => {
     for (const item of HELP_ITEMS) {
       const article = screen.getByTestId(`help-item-${item.id}`);
       expect(article).toHaveAttribute('id', item.id);
-      // 动态 import（react-markdown + rehype-highlight）在并行测试负载下可能超过默认 1s
+      // 动态 import（react-markdown + rehype-highlight）在并行测试负载下可能超过默认 1s；
+      // 2027-01-02 全量并行首跑曾出现一次 >5s 超时（单跑 0.8s、复跑全量通过），放宽到 10s 防抖。
       await waitFor(() => expect(article.querySelector('.markdown-body')).toBeInTheDocument(), {
-        timeout: 5000,
+        timeout: 10_000,
       });
     }
   });

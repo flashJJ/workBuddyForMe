@@ -70,4 +70,48 @@ test.describe('v2.7 工作信号与审批中心', () => {
       })
       .toBe(true);
   });
+
+  test('待审批提醒：侧栏折叠工作台/审批入口与命令面板显示数量，点击直达审批中心', async ({ page }) => {
+    const pending = {
+      id: 'e2e-pending-approval',
+      source: 'tool',
+      title: 'E2E 待审批工具调用',
+      tool: 'read_file',
+      permission: 'read',
+      argsSummary: null,
+      runId: null,
+      conversationId: null,
+      createdAt: '2027-01-02T00:00:00.000Z',
+      expiresAt: null,
+      deepLink: '/approvals',
+    };
+    await page.route('**/api/approvals', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { approvals: [pending] } }),
+      });
+    });
+    await page.goto('/chat');
+    await skipOnboardingIfShown(page);
+
+    const toggle = page.getByTestId('sidebar-workbench-toggle');
+    await expect(toggle.getByTestId('sidebar-workbench-badge')).toHaveText('1');
+    await expect(toggle).toHaveAttribute('aria-describedby', 'sidebar-pending-approvals-desc');
+    await expect(page.locator('#sidebar-pending-approvals-desc')).toHaveText(
+      '审批中心有 1 项待审批',
+    );
+
+    await toggle.click();
+    const approvalsLink = page.getByRole('link', { name: '审批中心' });
+    await expect(approvalsLink.getByTestId('sidebar-approvals-badge')).toHaveText('1');
+    await expect(approvalsLink).toHaveAttribute('aria-describedby', 'sidebar-pending-approvals-desc');
+
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('command-input').fill('审批中心');
+    await expect(page.getByTestId('command-item-nav:approvals')).toContainText('1 项待审批');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/approvals$/);
+    await expect(page.getByTestId('approval-e2e-pending-approval')).toBeVisible();
+  });
 });

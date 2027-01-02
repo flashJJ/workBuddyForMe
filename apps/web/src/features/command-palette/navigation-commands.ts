@@ -6,8 +6,10 @@ import { createPetCommands } from './pet-commands';
 export function createNavigationAndCreateCommands(params: {
   t: ReturnType<typeof useI18n>['t'];
   navigate: (href: string) => void;
+  /** 当前待审批数量：>0 时在「审批中心」命令描述里提醒（与侧栏徽标同一缓存） */
+  pendingApprovals?: number;
 }): Command[] {
-  const { t, navigate } = params;
+  const { t, navigate, pendingApprovals = 0 } = params;
   const ck = 'commandPalette.commands';
   return [
       // ── 导航 ──
@@ -34,6 +36,17 @@ export function createNavigationAndCreateCommands(params: {
         group: 'navigation',
         keywords: ['task', '任务', '桌面', '协作', 'agent'],
         action: () => navigate('/tasks'),
+      },
+      {
+        id: 'nav:approvals',
+        label: t(`${ck}.navApprovals.label`),
+        description:
+          pendingApprovals > 0
+            ? t(`${ck}.navApprovals.pending`, { count: pendingApprovals })
+            : t(`${ck}.navApprovals.description`),
+        group: 'navigation',
+        keywords: ['approval', 'approvals', '审批', '待审批', 'approve'],
+        action: () => navigate('/approvals'),
       },
       {
         id: 'nav:flows',
