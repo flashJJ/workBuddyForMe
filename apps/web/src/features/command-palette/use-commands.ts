@@ -47,9 +47,9 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
   const toast = useToast();
   const { t } = useI18n();
   const { count: pendingApprovalCount } = usePendingApprovals();
-  // 最近会话快速切换：与侧栏同源（pinned/最近排序由后端返回），只取工作台会话前 8 条
+  // 最近会话快速切换：与对话页/全局快捷键宿主共用同一查询键（limit 50），命令只取前 8 条
   const { data: recentConversations } = useConversations(undefined, 'work', {
-    limit: 8,
+    limit: 50,
     includeArchived: false,
   });
 

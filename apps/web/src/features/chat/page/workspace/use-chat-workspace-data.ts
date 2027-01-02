@@ -5,13 +5,12 @@ import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { useConversations } from '@/lib/hooks/chat';
 import { useWorkSignals } from '@/lib/hooks/use-work-signals';
 import { useProjects } from '@/features/projects';
+import { readSidebarView, SIDEBAR_VIEW_KEY } from '@/lib/shortcuts/sidebar-shortcuts';
 import { deriveConversationActivity, type ConversationActivity } from '../../sidebar/activity';
 
 /** 侧栏每次加载的会话条数（服务端上限 200） */
 export const CONVERSATION_PAGE_SIZE = 50;
 const CONVERSATION_LIMIT_MAX = 200;
-const SIDEBAR_VIEW_KEY = 'wbfm.chat.sidebar.view';
-
 export type ChatSidebarView = 'projects' | 'recent';
 
 export interface ChatWorkspaceData {
@@ -34,14 +33,6 @@ export interface ChatWorkspaceData {
   sidebarView: ChatSidebarView;
   setSidebarView: (view: ChatSidebarView) => void;
   activityByConversation: Record<string, ConversationActivity>;
-}
-
-function readSidebarView(): ChatSidebarView {
-  try {
-    return window.localStorage.getItem(SIDEBAR_VIEW_KEY) === 'recent' ? 'recent' : 'projects';
-  } catch {
-    return 'projects';
-  }
 }
 
 /**

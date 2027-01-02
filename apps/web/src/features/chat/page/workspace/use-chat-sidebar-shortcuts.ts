@@ -2,33 +2,19 @@
 
 import * as React from 'react';
 import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
-import { groupConversationsByProject } from '@/features/projects';
 import { eventMatchesShortcutBinding } from '@/lib/shortcuts/shortcut-bindings';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
+import {
+  sidebarVisibleIds,
+  type ChatSidebarShortcutView,
+} from '@/lib/shortcuts/sidebar-shortcuts';
 
-export type ChatSidebarShortcutView = 'projects' | 'recent';
+export { sidebarVisibleIds, type ChatSidebarShortcutView } from '@/lib/shortcuts/sidebar-shortcuts';
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-}
-
-/** v7.41：侧栏当前可见会话顺序（搜索结果为搜索结果，否则按项目分组 / 最近列表） */
-export function sidebarVisibleIds(input: {
-  view: ChatSidebarShortcutView;
-  projects: ProjectSummary[];
-  conversations: Conversation[];
-  searchText: string;
-  searchResults: Conversation[] | null;
-}): string[] {
-  if (input.searchText.trim()) return (input.searchResults ?? []).map((item) => item.id);
-  if (input.view === 'recent') return input.conversations.map((item) => item.id);
-  const groups = groupConversationsByProject(input.projects, input.conversations);
-  return [
-    ...groups.projectGroups.flatMap((group) => group.conversations),
-    ...groups.ungrouped,
-  ].map((item) => item.id);
 }
 
 interface ShortcutArgs {
