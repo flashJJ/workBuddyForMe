@@ -2,6 +2,9 @@
 export const zhApprovals = {
   title: '审批中心',
   description: '等待你允许或拒绝的工具调用与流程人工节点。审批只生效一次。',
+  count: '{count} 项待审批',
+  filterLabel: '按来源筛选',
+  filterAll: '全部',
   empty: '没有待处理的审批。',
   allow: '允许',
   deny: '拒绝',
@@ -28,6 +31,9 @@ export const zhApprovals = {
 export const enApprovals = {
   title: 'Approvals',
   description: 'Tool calls and flow human steps waiting for your decision. Each decision applies once.',
+  count: '{count} awaiting approval',
+  filterLabel: 'Filter by source',
+  filterAll: 'All',
   empty: 'No pending approvals.',
   allow: 'Allow',
   deny: 'Deny',

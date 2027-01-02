@@ -206,7 +206,7 @@ jobs:
         run: pnpm --filter @wbfm/web exec playwright install --with-deps chromium
 
       - name: 执行 Web 关键路径 E2E（冒烟子集，≤15 分钟）
-        # ENG-04 分层（2027-01-02）：CI 只跑 11 个关键 spec（47 例，含命令面板/快捷键浮层回归），全量 206 例由
+        # ENG-04 分层（2027-01-02）：CI 只跑 11 个关键 spec（47 例，含命令面板/快捷键浮层回归），全量 207 例由
         # nightly 的 web-e2e-nightly 执行；此前全量串行 + 重试超过 70 分钟窗口导致 CI 恒失败。
         # CI 重试 1 次（2→1）；被重试吸收的用例由下一步质量摘要暴露 flaky 率。
         timeout-minutes: 20

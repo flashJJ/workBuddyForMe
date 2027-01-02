@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkApproval } from '@wbfm/shared';
+import type { MessageKey } from '@wbfm/shared/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
@@ -11,10 +12,26 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 import { useRouter } from 'next/navigation';
+import {
+  ApprovalSourceFilter,
+  type ApprovalSourceFilterOption,
+  type ApprovalSourceFilterValue,
+} from './approval-source-filter';
+
+type ApprovalSource = WorkApproval['source'];
+
+const SOURCE_OPTIONS: Array<{ id: ApprovalSource; labelKey: MessageKey }> = [
+  { id: 'tool', labelKey: 'approvals.sourceTool' },
+  { id: 'flow', labelKey: 'approvals.sourceFlow' },
+  { id: 'desktop', labelKey: 'approvals.sourceDesktop' },
+  { id: 'subagent', labelKey: 'approvals.sourceSubagent' },
+];
 
 /**
  * v2.7 审批中心：聚合工具确认与 Flow 人工节点。
  * 只提供一次性允许/拒绝；remember 策略仍在原对话框处理。
+ * 2027-01-02：页头显示待审批计数，来源筛选（全部 / 工具 / 流程 / 桌面 / 外部代理）仅在存在对应来源时出现；
+ * 审批列表通过共享工作信号 SSE 与查询缓存实时更新，选中来源清空后自动回到「全部」。
  */
 export function ApprovalsPage() {
   const { t } = useI18n();
@@ -22,6 +39,7 @@ export function ApprovalsPage() {
   const queryClient = useQueryClient();
   const [resolvingId, setResolvingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = React.useState<ApprovalSourceFilterValue>('all');
 
   const query = useQuery({
     queryKey: QUERY_KEYS.approvals,
@@ -47,7 +65,36 @@ export function ApprovalsPage() {
     }
   };
 
-  const approvals = query.data?.approvals ?? [];
+  const approvals = React.useMemo(() => query.data?.approvals ?? [], [query.data]);
+  const sourceCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const approval of approvals) {
+      counts[approval.source] = (counts[approval.source] ?? 0) + 1;
+    }
+    return counts;
+  }, [approvals]);
+  const filterOptions = React.useMemo<ApprovalSourceFilterOption[]>(
+    () => [
+      { id: 'all' as const, label: t('approvals.filterAll'), count: approvals.length },
+      ...SOURCE_OPTIONS.filter((option) => (sourceCounts[option.id] ?? 0) > 0).map((option) => ({
+        id: option.id,
+        label: t(option.labelKey),
+        count: sourceCounts[option.id] ?? 0,
+      })),
+    ],
+    [approvals.length, sourceCounts, t],
+  );
+  const visibleApprovals = React.useMemo(
+    () =>
+      sourceFilter === 'all'
+        ? approvals
+        : approvals.filter((approval) => approval.source === sourceFilter),
+    [approvals, sourceFilter],
+  );
+
+  React.useEffect(() => {
+    if (sourceFilter !== 'all' && !sourceCounts[sourceFilter]) setSourceFilter('all');
+  }, [sourceCounts, sourceFilter]);
 
   return (
     <PageShell
@@ -58,9 +105,16 @@ export function ApprovalsPage() {
           title={t('approvals.title')}
           description={t('approvals.description')}
           actions={
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-              {t('approvals.refresh')}
-            </Button>
+            <div className="flex items-center gap-2">
+              {query.data && (
+                <Badge variant="warning" data-testid="approvals-count">
+                  {t('approvals.count', { count: approvals.length })}
+                </Badge>
+              )}
+              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+                {t('approvals.refresh')}
+              </Button>
+            </div>
           }
         />
       }
@@ -73,8 +127,15 @@ export function ApprovalsPage() {
       ) : approvals.length === 0 ? (
         <EmptyState title={t('approvals.empty')} />
       ) : (
-        <ul className="space-y-3">
-          {approvals.map((approval) => (
+        <>
+          <ApprovalSourceFilter
+            options={filterOptions}
+            value={sourceFilter}
+            onChange={setSourceFilter}
+            label={t('approvals.filterLabel')}
+          />
+          <ul className="space-y-3">
+          {visibleApprovals.map((approval) => (
             <li
               key={approval.id}
               className="space-y-2 rounded-lg border bg-ui-card p-4"
@@ -179,7 +240,8 @@ export function ApprovalsPage() {
               </div>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
     </PageShell>
   );

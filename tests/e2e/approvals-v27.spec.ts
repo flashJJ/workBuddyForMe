@@ -128,4 +128,60 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page).toHaveURL(/\/approvals$/);
     await expect(page.getByTestId('approval-e2e-pending-approval')).toBeVisible();
   });
+
+  test('审批中心计数与来源筛选：按工具/流程筛选并回到全部', async ({ page }) => {
+    const base = {
+      tool: null,
+      permission: null,
+      argsSummary: null,
+      runId: null,
+      conversationId: null,
+      createdAt: '2027-01-02T00:00:00.000Z',
+      expiresAt: null,
+      deepLink: '/approvals',
+    };
+    const approvals = [
+      { ...base, id: 'e2e-filter-tool', source: 'tool', title: '工具审批一' },
+      { ...base, id: 'e2e-filter-flow-1', source: 'flow', title: '流程审批一' },
+      { ...base, id: 'e2e-filter-flow-2', source: 'flow', title: '流程审批二' },
+    ];
+    await page.route('**/api/approvals', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { approvals } }),
+      });
+    });
+    await page.route('**/api/work-signals/stream', async (route) => {
+      const snapshot = {
+        seq: 1,
+        generatedAt: '2027-01-02T00:00:00.000Z',
+        signals: [],
+        approvals,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
+    await page.goto('/approvals');
+    await skipOnboardingIfShown(page);
+    await expect(page.getByTestId('approvals-count')).toHaveText('3 项待审批');
+    await expect(page.getByTestId('approval-e2e-filter-tool')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-filter-flow-1')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-filter-flow-2')).toBeVisible();
+    await expect(page.getByTestId('approval-filter-desktop')).toHaveCount(0);
+
+    await page.getByTestId('approval-filter-flow').click();
+    await expect(page.getByTestId('approval-filter-flow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('approval-e2e-filter-tool')).toHaveCount(0);
+    await expect(page.getByTestId('approval-e2e-filter-flow-1')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-filter-flow-2')).toBeVisible();
+    await expect(page.getByTestId('approvals-count')).toHaveText('3 项待审批');
+
+    await page.getByTestId('approval-filter-all').click();
+    await expect(page.getByTestId('approval-filter-all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('approval-e2e-filter-tool')).toBeVisible();
+  });
 });
