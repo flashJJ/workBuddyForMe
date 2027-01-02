@@ -14,7 +14,7 @@ import {
   recordRecentCommand,
   togglePinnedCommand,
 } from './recent-commands';
-import { CommandList } from './rows/command-list';
+import { COMMAND_LISTBOX_ID, CommandList } from './rows/command-list';
 import { GROUP_ORDER } from './rows/command-groups';
 
 interface CommandPaletteProps {
@@ -26,11 +26,8 @@ interface CommandPaletteProps {
 /**
  * 命令面板（M5）：Ctrl+K 唤起，模糊搜索内置命令，↑↓ 导航，Enter 执行，Esc 关闭。
  * 基于 Radix Dialog 实现，无外部聚焦陷阱依赖（手动管理 input 与 list 焦点）。
- * 2027-01-02：无搜索词时置顶「已固定」与「最近使用」；每行右侧星标可固定/取消固定（最多 8 个，
- * 超限提示），最近使用可一键清空；固定项与最近项去重，状态存 localStorage。
+ * 2027-01-02：无搜索词时置顶「已固定」与「最近使用」并去重；右侧固定列可固定/取消固定（最多 8 个）。
  */
-const LISTBOX_ID = 'command-palette-listbox';
-
 export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteProps) {
   const { t } = useI18n();
   const [query, setQuery] = React.useState('');
@@ -98,9 +95,7 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
         commands.map((cmd) => cmd.id),
       );
       setPinned(result.pinnedIds);
-      setPinNotice(
-        result.ok ? null : t('commandPalette.pinLimit', { count: MAX_PINNED_COMMANDS }),
-      );
+      setPinNotice(result.ok ? null : t('commandPalette.pinLimit', { count: MAX_PINNED_COMMANDS }));
       inputRef.current?.focus();
     },
     [commands, t],
@@ -195,7 +190,7 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
           <DialogPrimitive.Title className="sr-only">
             {t('commandPalette.title')}
           </DialogPrimitive.Title>
-          <div className="border-b px-4 py-3">
+          <div className="flex items-center gap-2 border-b px-4 py-3">
             <input
               ref={inputRef}
               value={query}
@@ -210,13 +205,25 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
               aria-expanded="true"
               aria-haspopup="listbox"
               aria-autocomplete="list"
-              aria-controls={LISTBOX_ID}
+              aria-controls={COMMAND_LISTBOX_ID}
               aria-activedescendant={
                 flat[activeIndex] ? `command-option-${flat[activeIndex].id}` : undefined
               }
-              className="w-full rounded bg-transparent text-sm placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 rounded bg-transparent text-sm placeholder:text-muted-foreground"
               data-testid="command-input"
             />
+            {recentCommands.length > 0 && (
+              <button
+                type="button"
+                data-testid="command-recent-clear"
+                aria-label={t('commandPalette.clearRecentAria')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearRecent}
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                {t('commandPalette.clearRecent')}
+              </button>
+            )}
           </div>
           {pinNotice ? (
             <div
@@ -228,13 +235,7 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
             </div>
           ) : null}
 
-          <div
-            ref={listRef}
-            id={LISTBOX_ID}
-            role="listbox"
-            aria-label={t('commandPalette.listLabel')}
-            className="max-h-80 overflow-y-auto py-2"
-          >
+          <div ref={listRef} className="max-h-80 overflow-y-auto py-2">
             <CommandList
               query={query}
               flat={flat}
@@ -249,7 +250,6 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
               onActivate={setActiveIndex}
               onRun={run}
               onTogglePin={togglePin}
-              onClearRecent={clearRecent}
             />
           </div>
         </DialogPrimitive.Content>

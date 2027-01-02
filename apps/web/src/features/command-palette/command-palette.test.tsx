@@ -160,4 +160,21 @@ describe('命令面板执行后统一关闭（避免浮层被 z-70 面板遮挡�
     expect(stored).toHaveLength(8);
     expect(stored).not.toContain('test:nine');
   });
+
+  it('固定星标列与清空最近按钮位于 listbox 之外，保持 combobox/listbox 语义', async () => {
+    renderWithProviders(<CommandPalette open onOpenChange={vi.fn()} navigate={vi.fn()} />);
+    await screen.findByTestId('command-input');
+    fireEvent.click(screen.getByTestId('command-item-test:one'));
+    await waitFor(() => expect(screen.getByTestId('command-recent')).toBeInTheDocument());
+
+    const listbox = screen.getByRole('listbox', { name: '命令列表' });
+    expect(within(listbox).queryByTestId('command-pin-test:one')).not.toBeInTheDocument();
+    expect(within(listbox).queryByTestId('command-recent-clear')).not.toBeInTheDocument();
+    expect(screen.getByTestId('command-pin-column')).toContainElement(
+      screen.getByTestId('command-pin-test:one'),
+    );
+    expect(
+      screen.getByRole('combobox', { name: '搜索并执行命令' }),
+    ).toHaveAttribute('aria-controls', listbox.id);
+  });
 });
