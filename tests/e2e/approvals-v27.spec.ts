@@ -372,6 +372,80 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.getByTestId('approval-expiry-e2e-exp-past')).toContainText('已过期 2 小时');
   });
 
+  test('审批批量处理：全选/取消确认/批量拒绝后逐项解决并刷新列表', async ({ page }) => {
+    const base = {
+      tool: null,
+      permission: null,
+      argsSummary: null,
+      runId: null,
+      conversationId: null,
+      createdAt: '2027-01-02T00:00:00.000Z',
+      expiresAt: null,
+      deepLink: '/approvals',
+    };
+    let approvals = [
+      { ...base, id: 'e2e-batch-a', source: 'tool', title: '批量审批 A' },
+      { ...base, id: 'e2e-batch-b', source: 'flow', title: '批量审批 B' },
+      { ...base, id: 'e2e-batch-c', source: 'desktop', title: '批量审批 C' },
+    ];
+    await page.route('**/api/approvals', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { approvals } }),
+      });
+    });
+    await page.route('**/api/approvals/*/resolve', async (route) => {
+      const id = decodeURIComponent(route.request().url().split('/').slice(-2)[0] ?? '');
+      approvals = approvals.filter((item) => item.id !== id);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { ok: true } }),
+      });
+    });
+    await page.route('**/api/work-signals/stream', async (route) => {
+      const snapshot = {
+        seq: 1,
+        generatedAt: '2027-01-02T00:00:00.000Z',
+        signals: [],
+        approvals,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
+    await page.goto('/approvals');
+    await skipOnboardingIfShown(page);
+    await expect(page.getByTestId('approvals-count')).toHaveText('3 项待审批');
+    await expect(page.getByTestId('approval-select-all')).toBeVisible();
+
+    await page.getByTestId('approval-select-all').check();
+    await expect(page.getByTestId('approval-selected-count')).toHaveText('已选 3 项');
+    await page.getByTestId('approval-select-e2e-batch-c').uncheck();
+    await expect(page.getByTestId('approval-selected-count')).toHaveText('已选 2 项');
+
+    // 取消确认：不解决任何审批
+    await page.getByTestId('approval-batch-deny').click();
+    const dialog = page.getByRole('dialog', { name: '批量拒绝 2 项审批？' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '取消' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('approval-e2e-batch-a')).toBeVisible();
+
+    // 确认批量拒绝：逐项解决并刷新，成功提示与选择清空
+    await page.getByTestId('approval-batch-deny').click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '批量拒绝' }).click();
+    await expect(page.getByTestId('approvals-notice')).toHaveText('已处理 2 项审批');
+    await expect(page.getByTestId('approvals-count')).toHaveText('1 项待审批');
+    await expect(page.getByTestId('approval-e2e-batch-c')).toBeVisible();
+    await expect(page.locator('[data-testid^="approval-e2e-batch-"]')).toHaveCount(1);
+    await expect(page.getByTestId('approval-selected-count')).toHaveText('已选 0 项');
+  });
+
   test('工作台运行态提示：运行/排队计数、需输入/失败提醒与展开运行中/最近失败列表', async ({ page }) => {
     const baseSignal = {
       title: 'E2E 任务',

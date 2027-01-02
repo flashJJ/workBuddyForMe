@@ -7,10 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
+import { useConfirm } from '@/components/common/confirm-dialog';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 import { countApprovalExpiries } from './approval-expiry';
+import { ApprovalBatchBar } from './approval-batch-bar';
 import { ApprovalItem } from './approval-item';
 import {
   APPROVAL_SOURCE_LABEL_KEYS,
@@ -20,6 +22,7 @@ import {
   type ApprovalSourceFilterValue,
 } from './approval-list-model';
 import { ApprovalListToolbar } from './approval-list-toolbar';
+import { useApprovalSelection } from './approval-selection';
 import { ApprovalSourceFilter, type ApprovalSourceFilterOption } from './approval-source-filter';
 
 const SOURCE_OPTIONS = (['tool', 'flow', 'desktop', 'subagent'] as const).map((id) => ({
@@ -34,9 +37,11 @@ const SOURCE_OPTIONS = (['tool', 'flow', 'desktop', 'subagent'] as const).map((i
  * 审批列表通过共享工作信号 SSE 与查询缓存实时更新，选中来源清空后自动回到「全部」。
  * 2027-01-02（本轮）：列表支持多字段搜索、即将到期/最新创建排序与结果计数；搜索与来源组合过滤，
  * 无匹配时提供清除搜索与筛选；页头待审批计数与来源计数始终基于全部待审批。
+ * 2027-01-02（多选）：支持勾选/全选当前结果后批量允许或拒绝（确认后逐项处理，失败项保留选中）。
  */
 export function ApprovalsPage() {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [resolvingId, setResolvingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -44,6 +49,8 @@ export function ApprovalsPage() {
   const [search, setSearch] = React.useState('');
   const [sort, setSort] = React.useState<ApprovalSort>('default');
   const [nowMs, setNowMs] = React.useState(() => Date.now());
+  const [batchBusy, setBatchBusy] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   const query = useQuery({
     queryKey: QUERY_KEYS.approvals,
@@ -61,6 +68,7 @@ export function ApprovalsPage() {
   });
 
   const handle = async (approval: WorkApproval, action: 'allow' | 'deny') => {
+    setNotice(null);
     setResolvingId(approval.id);
     try {
       await resolve.mutateAsync({ id: approval.id, action });
@@ -86,6 +94,7 @@ export function ApprovalsPage() {
     () => filterAndSortApprovals(approvals, { source: sourceFilter, query: search, sort }),
     [approvals, sourceFilter, search, sort],
   );
+  const selection = useApprovalSelection(approvals, visibleApprovals, `${sourceFilter}\u0000${search}`);
 
   React.useEffect(() => {
     if (sourceFilter !== 'all' && !sourceCounts[sourceFilter]) setSourceFilter('all');
@@ -106,6 +115,42 @@ export function ApprovalsPage() {
   const clearFilters = () => {
     setSourceFilter('all');
     setSearch('');
+  };
+
+  const handleBatch = async (action: 'allow' | 'deny') => {
+    if (batchBusy) return;
+    const ids = visibleApprovals
+      .filter((approval) => selection.selectedIds.has(approval.id))
+      .map((approval) => approval.id);
+    if (ids.length === 0) return;
+    const confirmed = await confirm({
+      title: t(action === 'allow' ? 'approvals.batchAllowTitle' : 'approvals.batchDenyTitle', {
+        count: ids.length,
+      }),
+      description: t('approvals.batchConfirmDescription', { count: ids.length }),
+      confirmText: t(action === 'allow' ? 'approvals.batchAllow' : 'approvals.batchDeny'),
+      danger: action === 'deny',
+    });
+    if (!confirmed) return;
+    setBatchBusy(true);
+    setError(null);
+    setNotice(null);
+    const results = await Promise.allSettled(
+      ids.map((id) => resolve.mutateAsync({ id, action })),
+    );
+    const failedIds = ids.filter((_, index) => results[index]?.status === 'rejected');
+    const succeededCount = ids.length - failedIds.length;
+    setBatchBusy(false);
+    if (succeededCount > 0) setNotice(t('approvals.batchDone', { count: succeededCount }));
+    if (failedIds.length > 0) {
+      selection.setSelectedIds(new Set(failedIds));
+      setError(
+        t('approvals.batchPartialError', { failed: failedIds.length, total: ids.length }),
+      );
+    } else {
+      selection.setSelectedIds(new Set<string>());
+    }
+    await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.approvals });
   };
 
   return (
@@ -142,6 +187,11 @@ export function ApprovalsPage() {
       }
     >
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {notice && (
+        <p role="status" className="text-sm text-muted-foreground" data-testid="approvals-notice">
+          {notice}
+        </p>
+      )}
       {query.isLoading ? (
         <Spinner />
       ) : query.isError ? (
@@ -164,6 +214,23 @@ export function ApprovalsPage() {
             shown={visibleApprovals.length}
             total={approvals.length}
           />
+          {visibleApprovals.length > 0 && (
+            <ApprovalBatchBar
+              selectedCount={selection.selectedCount}
+              allSelected={selection.allSelected}
+              someSelected={selection.someSelected}
+              busy={batchBusy}
+              onToggleAll={() => {
+                setNotice(null);
+                selection.toggleAll();
+              }}
+              onBatch={(action) => void handleBatch(action)}
+              onClear={() => {
+                setNotice(null);
+                selection.clear();
+              }}
+            />
+          )}
           {visibleApprovals.length === 0 ? (
             <div
               className="rounded-lg border border-dashed bg-ui-card p-6 text-center"
@@ -188,6 +255,12 @@ export function ApprovalsPage() {
                   approval={approval}
                   resolving={resolvingId === approval.id}
                   nowMs={nowMs}
+                  selected={selection.selectedIds.has(approval.id)}
+                  busy={batchBusy}
+                  onToggleSelect={() => {
+                    setNotice(null);
+                    selection.toggleSelect(approval.id);
+                  }}
                   onResolve={handle}
                 />
               ))}

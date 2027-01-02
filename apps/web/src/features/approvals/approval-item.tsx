@@ -17,15 +17,22 @@ export function ApprovalItem({
   approval,
   resolving,
   nowMs,
+  selected,
+  busy = false,
+  onToggleSelect,
   onResolve,
 }: {
   approval: WorkApproval;
   resolving: boolean;
   nowMs: number;
+  selected: boolean;
+  busy?: boolean;
+  onToggleSelect: () => void;
   onResolve: (approval: WorkApproval, action: 'allow' | 'deny') => void | Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const blocked = resolving || busy;
   const expiry = describeApprovalExpiry(approval.expiresAt, nowMs);
   const expiryRelative = expiry.relative
     ? t(
@@ -41,6 +48,15 @@ export function ApprovalItem({
       data-testid={`approval-${approval.id}`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelect}
+          disabled={blocked}
+          aria-label={t('approvals.selectAria', { title: approval.title })}
+          data-testid={`approval-select-${approval.id}`}
+          className="h-4 w-4 shrink-0 rounded border-input accent-primary"
+        />
         <Badge variant={approval.source === 'flow' ? 'info' : 'warning'}>
           {t(APPROVAL_SOURCE_LABEL_KEYS[approval.source])}
         </Badge>
@@ -121,14 +137,14 @@ export function ApprovalItem({
         )}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => void onResolve(approval, 'allow')} disabled={resolving}>
+        <Button size="sm" onClick={() => void onResolve(approval, 'allow')} disabled={blocked}>
           {resolving ? t('approvals.processing') : t('approvals.allow')}
         </Button>
         <Button
           size="sm"
           variant="destructive"
           onClick={() => void onResolve(approval, 'deny')}
-          disabled={resolving}
+          disabled={blocked}
         >
           {t('approvals.deny')}
         </Button>
