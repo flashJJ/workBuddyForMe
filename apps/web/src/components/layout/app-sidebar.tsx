@@ -12,6 +12,7 @@ import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
 import { useWorkOverview } from '@/lib/hooks/use-work-overview';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { DemoModeBadge } from './demo-mode-badge';
+import { WorkbenchRunningList } from './workbench/workbench-running-list';
 import {
   PRIMARY_NAV_ITEMS,
   WORKBENCH_NAV_ITEMS,
@@ -28,7 +29,7 @@ export function AppSidebar() {
   const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
   const { data: readiness } = useCapabilityReadiness();
   const { count: pendingApprovalCount } = usePendingApprovals();
-  const { runningCount } = useWorkOverview();
+  const { runningCount, runningSignals } = useWorkOverview();
   const approvalBadgeText = pendingApprovalCount > 99 ? '99+' : String(pendingApprovalCount);
   const workbenchDescribedBy =
     [
@@ -180,6 +181,7 @@ export function AppSidebar() {
         </button>
         {workbenchOpen && (
           <div className="space-y-1" data-testid="sidebar-workbench-group">
+            {runningSignals.length > 0 && <WorkbenchRunningList signals={runningSignals} />}
             {WORKBENCH_NAV_ITEMS.map(renderItem)}
           </div>
         )}

@@ -6,6 +6,9 @@ export const zhNav = {
   workbenchCollapse: '收起工作台入口',
   workbenchRunning: '{count} 项运行中',
   workbenchRunningAria: '工作台有 {count} 项运行中',
+  runningNow: '正在运行',
+  runningMore: '另有 {count} 项',
+  runningNeedsInput: '需输入',
   theme: {
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',
@@ -37,6 +40,9 @@ export const enNav = {
   workbenchCollapse: 'Collapse workbench entries',
   workbenchRunning: '{count} running',
   workbenchRunningAria: '{count} workbench runs in progress',
+  runningNow: 'Running now',
+  runningMore: '{count} more',
+  runningNeedsInput: 'Needs input',
   theme: {
     switchToLight: 'Switch to light mode',
     switchToDark: 'Switch to dark mode',

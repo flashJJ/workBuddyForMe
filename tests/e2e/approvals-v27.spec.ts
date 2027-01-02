@@ -318,9 +318,42 @@ test.describe('v2.7 工作信号与审批中心', () => {
       seq: 1,
       generatedAt: '2027-01-02T00:00:00.000Z',
       signals: [
-        { ...baseSignal, key: 'task:e2e-running', source: 'task', runId: 'e2e-running', outcome: 'running', attention: 'none' },
-        { ...baseSignal, key: 'task:e2e-queued', source: 'task', runId: 'e2e-queued', outcome: 'queued', attention: 'none' },
-        { ...baseSignal, key: 'task:e2e-done', source: 'task', runId: 'e2e-done', outcome: 'succeeded', attention: 'none' },
+        {
+          ...baseSignal,
+          key: 'task:e2e-running',
+          source: 'task',
+          runId: 'e2e-running',
+          title: 'E2E 运行任务',
+          outcome: 'running',
+          attention: 'none',
+          stepLabel: '读取文档',
+          completedSteps: 1,
+          updatedAt: '2027-01-02T00:01:00.000Z',
+          deepLink: '/tasks?run=e2e-running',
+        },
+        {
+          ...baseSignal,
+          key: 'task:e2e-queued',
+          source: 'task',
+          runId: 'e2e-queued',
+          title: 'E2E 排队任务',
+          outcome: 'queued',
+          attention: 'none',
+          totalSteps: null,
+          updatedAt: '2027-01-02T00:02:00.000Z',
+          deepLink: '/tasks?run=e2e-queued',
+        },
+        {
+          ...baseSignal,
+          key: 'task:e2e-done',
+          source: 'task',
+          runId: 'e2e-done',
+          title: 'E2E 完成任务',
+          outcome: 'succeeded',
+          attention: 'none',
+          updatedAt: '2027-01-02T00:03:00.000Z',
+          deepLink: '/tasks?run=e2e-done',
+        },
       ],
       approvals: [],
     };
@@ -341,5 +374,18 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(toggle).toHaveAttribute('aria-describedby', 'sidebar-workbench-running-desc');
     await expect(toggle).toHaveAttribute('title', '工作台 · 2 项运行中');
     await expect(toggle.getByTestId('sidebar-workbench-badge')).toHaveCount(0);
+
+    // 展开工作台：运行中列表显示标题、步骤、进度与深链；最近更新的排队项在前
+    await toggle.click();
+    const list = page.getByTestId('sidebar-running-list');
+    await expect(list).toBeVisible();
+    const links = list.getByRole('link');
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toContainText('E2E 排队任务');
+    await expect(links.nth(0)).toHaveAttribute('href', '/tasks?run=e2e-queued');
+    await expect(links.nth(1)).toContainText('E2E 运行任务');
+    await expect(links.nth(1)).toContainText('1/3');
+    await expect(links.nth(1)).toContainText('读取文档');
+    await expect(links.nth(1)).toHaveAttribute('href', '/tasks?run=e2e-running');
   });
 });
