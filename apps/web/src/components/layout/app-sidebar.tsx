@@ -81,9 +81,9 @@ export function AppSidebar() {
             : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
         )}
       >
-        <span className="relative shrink-0">
-          <Icon className="h-4 w-4" />
-          {approvalCount > 0 && (
+        {approvalCount > 0 ? (
+          <span className="relative shrink-0">
+            <Icon className="h-4 w-4" />
             <span
               data-testid="sidebar-approvals-badge"
               aria-hidden="true"
@@ -91,8 +91,10 @@ export function AppSidebar() {
             >
               {approvalBadgeText}
             </span>
-          )}
-        </span>
+          </span>
+        ) : (
+          <Icon className="h-4 w-4 shrink-0" />
+        )}
         <span className="hidden md:inline">{label}</span>
       </Link>
     );

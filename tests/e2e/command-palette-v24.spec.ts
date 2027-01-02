@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
+import { ensureMockChatModel } from './seed';
 
 // 文件级隔离：任何 spec 单独/乱序运行都从「刚安装」状态开始（见 reset.ts）
 test.beforeAll(async ({ request }) => {
@@ -99,5 +100,42 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
     await page.keyboard.press('Control+/');
     await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
     await expect(page.getByTestId('command-input')).toHaveCount(0);
+  });
+
+  test('命令面板快速切换最近会话：标题可检索并直达深链，行尾显示实时快捷键', async ({
+    page,
+    request,
+  }) => {
+    const { modelId } = await ensureMockChatModel(request);
+    const assistantRes = await request.post('/api/assistants', {
+      data: { name: 'E2E 快速切换助手' },
+    });
+    expect(assistantRes.ok()).toBeTruthy();
+    const assistantId = ((await assistantRes.json()) as { data: { id: string } }).data.id;
+    expect(
+      (await request.patch(`/api/assistants/${assistantId}`, { data: { modelId } })).ok(),
+    ).toBeTruthy();
+    const conversationRes = await request.post('/api/conversations', {
+      data: { assistantId, title: '快速切换目标会话' },
+    });
+    expect(conversationRes.ok()).toBeTruthy();
+    const conversationId = ((await conversationRes.json()) as { data: { id: string } }).data.id;
+
+    try {
+      await page.goto('/chat');
+      await waitForHydrated(page);
+      await page.keyboard.press('Control+k');
+      await expect(page.getByTestId('command-shortcut-help:search')).toHaveText('Ctrl+Shift+F');
+      await expect(page.getByTestId('command-shortcut-help:shortcuts')).toHaveText('Ctrl+/');
+      await page.getByTestId('command-input').fill('快速切换目标会话');
+      const item = page.getByTestId(`command-item-conv:open:${conversationId}`);
+      await expect(item).toContainText('快速切换目标会话');
+      await expect(item).toContainText('最近会话');
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/chat\\?conversation=${conversationId}`));
+    } finally {
+      await request.delete(`/api/conversations/${conversationId}`).catch(() => undefined);
+      await request.delete(`/api/assistants/${assistantId}`).catch(() => undefined);
+    }
   });
 });

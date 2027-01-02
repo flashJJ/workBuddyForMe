@@ -3,6 +3,7 @@
 import * as React from 'react';
 import {
   MessageSquarePlus,
+  MessageSquare,
   Bot,
   Library,
   Settings,
@@ -18,8 +19,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Command } from '@wbfm/shared/command';
+import type { Conversation } from '@wbfm/shared/types';
 import { useAssistants } from '@/lib/hooks/assistant';
-import { useConversationMutations } from '@/lib/hooks/chat';
+import { useConversationMutations, useConversations } from '@/lib/hooks/chat';
 import { usePendingApprovals } from '@/lib/hooks/use-pending-approvals';
 import { createHelpCommands } from './help-commands';
 import { openGlobalSearch } from '@/features/global-search';
@@ -45,6 +47,11 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
   const toast = useToast();
   const { t } = useI18n();
   const { count: pendingApprovalCount } = usePendingApprovals();
+  // 最近会话快速切换：与侧栏同源（pinned/最近排序由后端返回），只取工作台会话前 8 条
+  const { data: recentConversations } = useConversations(undefined, 'work', {
+    limit: 8,
+    includeArchived: false,
+  });
 
   return React.useMemo<Command[]>(() => {
     const firstAssistantId = assistants?.[0]?.id;
@@ -122,6 +129,7 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
           window.open(API.exportSession('chat', convId), '_blank');
         },
       },
+      ...createRecentConversationCommands(recentConversations ?? [], t, navigate),
 
       // ── 助手 ──
       {
@@ -171,7 +179,45 @@ export function useCommands({ navigate, close }: UseCommandsOptions): Command[] 
     ];
 
     return commands;
-  }, [assistants, conversationMutations, navigate, close, toast, t, pendingApprovalCount]);
+  }, [
+    assistants,
+    conversationMutations,
+    recentConversations,
+    navigate,
+    close,
+    toast,
+    t,
+    pendingApprovalCount,
+  ]);
+}
+
+/**
+ * 最近会话快速切换命令（2027-01-02）：把会话列表映射为 `conv:open:<id>` 命令，
+ * 标题即命令 label（可直接按标题模糊搜索），置顶/最近由列表顺序与描述区分，点击进入 `/chat?conversation=` 深链。
+ */
+export function createRecentConversationCommands(
+  conversations: Conversation[],
+  t: ReturnType<typeof useI18n>['t'],
+  navigate: (href: string) => void,
+  limit = 8,
+): Command[] {
+  const ck = 'commandPalette.commands';
+  return conversations.slice(0, limit).map((conversation) => ({
+    id: `conv:open:${conversation.id}`,
+    label: conversation.title || t(`${ck}.convUntitled`),
+    description: conversation.pinned
+      ? t(`${ck}.convPinned`)
+      : t(`${ck}.convRecent`),
+    group: 'conversation',
+    keywords: ['conversation', 'chat', '会话', '对话', '切换', '最近'],
+    action: () => navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`),
+  }));
+}
+
+/** 命令图标解析：动态会话命令回退到会话图标，其余按静态映射 */
+export function commandIconFor(id: string): LucideIcon | undefined {
+  if (COMMAND_ICONS[id]) return COMMAND_ICONS[id];
+  return id.startsWith('conv:open:') ? MessageSquare : undefined;
 }
 
 /** 命令图标映射（按 id 取，用于面板渲染） */

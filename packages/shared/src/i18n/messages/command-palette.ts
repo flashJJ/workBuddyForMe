@@ -17,7 +17,7 @@ export const zhCommandPalette = {
     update: '更新',
   },
   commands: {
-    shortcuts: { label: '查看快捷键', description: '打开快捷键清单（Ctrl + /）' },
+    shortcuts: { label: '查看快捷键', description: '打开快捷键清单' },
     shortcutsCustomize: {
       label: '自定义快捷键',
       description: '打开快捷键浮层并直接进入改键模式',
@@ -54,6 +54,9 @@ export const zhCommandPalette = {
       disabled: '暂无可用助手',
     },
     convSearch: { label: '全局检索', description: '搜索会话、任务、流程与会议' },
+    convRecent: '最近会话',
+    convPinned: '置顶会话',
+    convUntitled: '未命名会话',
     convExport: { label: '导出当前会话', description: '导出为 Markdown / HTML 快照' },
     convExportHint: '请在对话页点击右上角「分享」按钮导出',
     asstSwitch: { label: '切换助手', description: '选择不同的智能体' },
@@ -82,7 +85,7 @@ export const enCommandPalette = {
     update: 'Update',
   },
   commands: {
-    shortcuts: { label: 'Show shortcuts', description: 'Open the shortcut list (Ctrl + /)' },
+    shortcuts: { label: 'Show shortcuts', description: 'Open the shortcut list' },
     shortcutsCustomize: {
       label: 'Customize shortcuts',
       description: 'Open the shortcut list in edit mode to rebind keys',
@@ -134,6 +137,9 @@ export const enCommandPalette = {
       disabled: 'No assistant available',
     },
     convSearch: { label: 'Global search', description: 'Search conversations, tasks, flows and meetings' },
+    convRecent: 'Recent conversation',
+    convPinned: 'Pinned conversation',
+    convUntitled: 'Untitled conversation',
     convExport: {
       label: 'Export current conversation',
       description: 'Export as a Markdown / HTML snapshot',

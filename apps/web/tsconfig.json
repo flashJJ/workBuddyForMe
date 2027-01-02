@@ -22,11 +22,12 @@
     "allowJs": true
   },
   "include": [
+    ".next/types/**/*.ts",
     "next-env.d.ts",
-    "vitest.setup.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
-    ".next/types/**/*.ts"
+    "vitest.setup.ts",
+    ".next-e2e/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

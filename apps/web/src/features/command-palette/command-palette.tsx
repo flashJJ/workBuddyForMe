@@ -6,7 +6,12 @@ import { filterCommands, type Command, type CommandGroup } from '@wbfm/shared/co
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { useCommands, COMMAND_ICONS } from './use-commands';
+import {
+  formatBindingHint,
+  type ShortcutActionId,
+} from '@/lib/shortcuts/shortcut-bindings';
+import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
+import { commandIconFor, useCommands } from './use-commands';
 import { readRecentCommands, recordRecentCommand } from './recent-commands';
 
 const GROUP_LABEL_KEYS: Record<CommandGroup, MessageKey> = {
@@ -33,6 +38,14 @@ interface CommandPaletteProps {
  */
 const LISTBOX_ID = 'command-palette-listbox';
 
+/** 支持键盘直达的命令：在行尾显示当前实际绑定（随自定义实时变化） */
+const COMMAND_SHORTCUT_ACTIONS: Partial<Record<string, ShortcutActionId>> = {
+  'help:shortcuts': 'shortcutsOverlay',
+  'help:search': 'globalSearch',
+  'conv:search': 'globalSearch',
+  'conv:new': 'newConversation',
+};
+
 export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteProps) {
   const { t } = useI18n();
   const [query, setQuery] = React.useState('');
@@ -43,6 +56,11 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
 
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
   const commands = useCommands({ navigate, close });
+  const bindings = useShortcutBindings();
+  const isMac = React.useMemo(
+    () => typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac'),
+    [],
+  );
 
   const filtered = React.useMemo(() => filterCommands(commands, query), [commands, query]);
 
@@ -105,7 +123,11 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
   const renderItem = (cmd: Command) => {
     const globalIndex = flat.indexOf(cmd);
     const active = globalIndex === activeIndex;
-    const Icon = COMMAND_ICONS[cmd.id];
+    const Icon = commandIconFor(cmd.id);
+    const shortcutAction = COMMAND_SHORTCUT_ACTIONS[cmd.id];
+    const shortcutHint = shortcutAction
+      ? formatBindingHint(bindings[shortcutAction], isMac)
+      : null;
     return (
       <button
         key={cmd.id}
@@ -130,6 +152,14 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
         <span className="flex-1 truncate">{cmd.label}</span>
         {cmd.description ? (
           <span className="truncate text-xs text-muted-foreground">{cmd.description}</span>
+        ) : null}
+        {shortcutHint ? (
+          <kbd
+            data-testid={`command-shortcut-${cmd.id}`}
+            className="shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+          >
+            {shortcutHint}
+          </kbd>
         ) : null}
       </button>
     );
