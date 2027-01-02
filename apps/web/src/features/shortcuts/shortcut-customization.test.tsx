@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/render';
 import {
@@ -149,5 +149,83 @@ describe('快捷键自定义（UX-06）', () => {
     fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
     expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
     expect(screen.queryByTestId('shortcuts-record-commandPalette')).not.toBeInTheDocument();
+  });
+
+  it('编辑模式导入配置：合法 JSON 写入并即时生效；非法 JSON/格式报错且不改绑定', async () => {
+    renderWithProviders(<ShortcutsHost />);
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    await screen.findByTestId('shortcuts-overlay');
+    fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
+    const input = screen.getByTestId('shortcuts-import-input');
+    const setFile = (text: string) =>
+      Object.defineProperty(input, 'files', {
+        value: [{ text: async () => text }],
+        configurable: true,
+      });
+
+    setFile(
+      JSON.stringify({
+        version: 1,
+        exportedAt: '2027-01-02T00:00:00.000Z',
+        bindings: { toggleTheme: { mod: 'alt', key: 'm', shift: true } },
+      }),
+    );
+    fireEvent.change(input);
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcuts-notice').textContent).toContain(
+        '已导入快捷键配置（1 项自定义）',
+      ),
+    );
+    expect(screen.getByTestId('shortcut-keys-toggleTheme').textContent).toBe('Alt + Shift + M');
+    expect(readShortcutBindings(window.localStorage).toggleTheme).toEqual({
+      mod: 'alt',
+      key: 'm',
+      shift: true,
+    });
+
+    setFile('{bad');
+    fireEvent.change(input);
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcuts-error').textContent).toContain('不是有效的 JSON'),
+    );
+    expect(readShortcutBindings(window.localStorage).toggleTheme).toEqual({
+      mod: 'alt',
+      key: 'm',
+      shift: true,
+    });
+
+    setFile(JSON.stringify({ nope: 1 }));
+    fireEvent.change(input);
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcuts-error').textContent).toContain(
+        '未找到可识别的快捷键配置',
+      ),
+    );
+  });
+
+  it('编辑模式导出配置：下载 wbfm-shortcuts.json 并显示状态', async () => {
+    const createObjectURL = vi.fn(() => 'blob:shortcuts');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeObjectURL,
+      configurable: true,
+    });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderWithProviders(<ShortcutsHost />);
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    await screen.findByTestId('shortcuts-overlay');
+    fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
+    fireEvent.click(screen.getByTestId('shortcuts-export'));
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcuts-notice').textContent).toContain('已导出快捷键配置'),
+    );
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:shortcuts');
+    clickSpy.mockRestore();
   });
 });

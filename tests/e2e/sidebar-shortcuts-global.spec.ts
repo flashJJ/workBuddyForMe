@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { resetE2eData } from './reset';
 import { ensureMockChatModel } from './seed';
 import { waitForHydrated, waitForNetworkSettled } from './utils';
@@ -98,5 +99,43 @@ test.describe('侧栏快捷键全局化', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.keyboard.press('Alt+Shift+T');
     await expect(page.locator('html')).not.toHaveClass(/dark/);
+  });
+
+  test('快捷键配置导出/导入：下载 JSON 并导入自定义绑定即时生效', async ({ page }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+/');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    await page.getByTestId('shortcuts-edit-toggle').click();
+
+    const config = JSON.stringify({
+      version: 1,
+      exportedAt: '2027-01-02T00:00:00.000Z',
+      bindings: { toggleTheme: { mod: 'alt', key: 'm', shift: true } },
+    });
+    await page.getByTestId('shortcuts-import-input').setInputFiles({
+      name: 'wbfm-shortcuts.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(config),
+    });
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + M');
+    await expect(page.getByTestId('shortcuts-notice')).toContainText('已导入快捷键配置');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('shortcuts-export').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('wbfm-shortcuts.json');
+    const filePath = await download.path();
+    expect(filePath).toBeTruthy();
+    const exported = JSON.parse(readFileSync(filePath!, 'utf8')) as {
+      version: number;
+      bindings: { toggleTheme: { mod: string; key: string; shift: boolean } };
+    };
+    expect(exported.version).toBe(1);
+    expect(exported.bindings.toggleTheme).toEqual({ mod: 'alt', key: 'm', shift: true });
+
+    await page.getByTestId('shortcuts-reset').click();
+    await expect(page.getByTestId('shortcut-keys-toggleTheme')).toHaveText('Alt + Shift + T');
   });
 });
