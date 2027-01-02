@@ -16,7 +16,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-function approval(id: string, source: WorkApproval['source'], title: string): WorkApproval {
+function approval(
+  id: string,
+  source: WorkApproval['source'],
+  title: string,
+  overrides: Partial<WorkApproval> = {},
+): WorkApproval {
   return {
     id,
     source,
@@ -29,6 +34,7 @@ function approval(id: string, source: WorkApproval['source'], title: string): Wo
     createdAt: '2027-01-02T00:00:00.000Z',
     expiresAt: null,
     deepLink: '/approvals',
+    ...overrides,
   };
 }
 
@@ -82,5 +88,76 @@ describe('审批中心：待审批计数与来源筛选（2027-01-02）', () => 
     );
     expect(screen.getByTestId('approval-filter-all')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('approvals-count')).toHaveTextContent('1 项待审批');
+  });
+
+  it('搜索/排序与组合筛选：多字段搜索、结果计数、到期/最新排序、无匹配清空与计数保持总数', async () => {
+    const alpha = approval('a-alpha', 'tool', '部署生产审批', {
+      argsSummary: 'target=prod cluster=alpha',
+      createdAt: '2027-01-02T01:00:00.000Z',
+      expiresAt: '2027-01-02T05:00:00.000Z',
+    });
+    const beta = approval('a-beta', 'flow', '发布评审', {
+      argsSummary: 'target=staging',
+      createdAt: '2027-01-02T03:00:00.000Z',
+      expiresAt: '2027-01-02T04:00:00.000Z',
+    });
+    const gamma = approval('a-gamma', 'desktop', '桌面写入', {
+      actionSummary: 'click 保存按钮',
+      createdAt: '2027-01-02T02:00:00.000Z',
+    });
+    const delta = approval('a-delta', 'subagent', '外部代理请求', {
+      runId: 'run-delta-42',
+      createdAt: '2027-01-02T04:00:00.000Z',
+      expiresAt: '2027-01-02T06:00:00.000Z',
+    });
+    api.apiGet.mockResolvedValueOnce({ approvals: [alpha, beta, gamma, delta] });
+    renderWithProviders(<ApprovalsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('approvals-count')).toHaveTextContent('4 项待审批'),
+    );
+    const visibleIds = () =>
+      screen.getAllByTestId(/^approval-a-/).map((item) => item.getAttribute('data-testid'));
+    expect(screen.getByTestId('approval-result-count')).toHaveTextContent('显示 4 / 4 项');
+
+    fireEvent.change(screen.getByTestId('approval-search'), { target: { value: 'prod alpha' } });
+    expect(visibleIds()).toEqual(['approval-a-alpha']);
+    expect(screen.getByTestId('approval-result-count')).toHaveTextContent('显示 1 / 4 项');
+    expect(screen.getByTestId('approvals-count')).toHaveTextContent('4 项待审批');
+
+    fireEvent.click(screen.getByTestId('approval-search-clear'));
+    expect(visibleIds()).toHaveLength(4);
+    fireEvent.click(screen.getByTestId('approval-filter-tool'));
+    fireEvent.change(screen.getByTestId('approval-search'), { target: { value: '发布' } });
+    expect(screen.getByTestId('approval-filtered-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('approval-a-alpha')).not.toBeInTheDocument();
+    expect(screen.getByTestId('approval-result-count')).toHaveTextContent('显示 0 / 4 项');
+
+    fireEvent.click(screen.getByTestId('approval-clear-filters'));
+    await waitFor(() => expect(visibleIds()).toHaveLength(4));
+    expect(screen.getByTestId('approval-filter-all')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('approval-search')).toHaveValue('');
+
+    fireEvent.change(screen.getByTestId('approval-sort'), { target: { value: 'expiry' } });
+    expect(visibleIds()).toEqual([
+      'approval-a-beta',
+      'approval-a-alpha',
+      'approval-a-delta',
+      'approval-a-gamma',
+    ]);
+    fireEvent.change(screen.getByTestId('approval-sort'), { target: { value: 'newest' } });
+    expect(visibleIds()).toEqual([
+      'approval-a-delta',
+      'approval-a-beta',
+      'approval-a-gamma',
+      'approval-a-alpha',
+    ]);
+    fireEvent.change(screen.getByTestId('approval-sort'), { target: { value: 'default' } });
+    expect(visibleIds()).toEqual([
+      'approval-a-alpha',
+      'approval-a-beta',
+      'approval-a-gamma',
+      'approval-a-delta',
+    ]);
   });
 });

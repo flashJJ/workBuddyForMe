@@ -185,6 +185,122 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(page.getByTestId('approval-e2e-filter-tool')).toBeVisible();
   });
 
+  test('审批中心搜索与排序：多词搜索、来源组合无匹配、到期/最新排序与结果计数', async ({
+    page,
+  }) => {
+    const base = {
+      tool: null,
+      permission: null,
+      argsSummary: null,
+      runId: null,
+      conversationId: null,
+      createdAt: '2027-01-02T01:00:00.000Z',
+      expiresAt: null,
+      deepLink: '/approvals',
+    };
+    const approvals = [
+      {
+        ...base,
+        id: 'e2e-search-alpha',
+        source: 'tool',
+        title: '部署生产审批',
+        argsSummary: 'target=prod cluster=alpha',
+        expiresAt: '2027-01-02T05:00:00.000Z',
+      },
+      {
+        ...base,
+        id: 'e2e-search-beta',
+        source: 'flow',
+        title: '发布评审',
+        argsSummary: 'target=staging',
+        createdAt: '2027-01-02T03:00:00.000Z',
+        expiresAt: '2027-01-02T04:00:00.000Z',
+      },
+      {
+        ...base,
+        id: 'e2e-search-gamma',
+        source: 'desktop',
+        title: '桌面写入',
+        actionSummary: 'click 保存按钮',
+        createdAt: '2027-01-02T02:00:00.000Z',
+      },
+      {
+        ...base,
+        id: 'e2e-search-delta',
+        source: 'subagent',
+        title: '外部代理请求',
+        runId: 'run-delta-42',
+        createdAt: '2027-01-02T04:00:00.000Z',
+        expiresAt: '2027-01-02T06:00:00.000Z',
+      },
+    ];
+    await page.route('**/api/approvals', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { approvals } }),
+      });
+    });
+    await page.route('**/api/work-signals/stream', async (route) => {
+      const snapshot = {
+        seq: 1,
+        generatedAt: '2027-01-02T00:00:00.000Z',
+        signals: [],
+        approvals,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: `event: work_signal\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      });
+    });
+    await page.goto('/approvals');
+    await skipOnboardingIfShown(page);
+    await expect(page.getByTestId('approvals-count')).toHaveText('4 项待审批');
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 4 / 4 项');
+    const order = () =>
+      page
+        .locator('[data-testid^="approval-e2e-search-"]')
+        .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')));
+
+    await page.getByTestId('approval-search').fill('prod alpha');
+    await expect(page.getByTestId('approval-e2e-search-alpha')).toBeVisible();
+    await expect(page.getByTestId('approval-e2e-search-beta')).toHaveCount(0);
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 1 / 4 项');
+    await page.getByTestId('approval-search-clear').click();
+    await expect(page.getByTestId('approval-e2e-search-beta')).toBeVisible();
+
+    await page.getByTestId('approval-filter-flow').click();
+    await page.getByTestId('approval-search').fill('部署');
+    await expect(page.getByTestId('approval-filtered-empty')).toBeVisible();
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 0 / 4 项');
+    await page.getByTestId('approval-clear-filters').click();
+    await expect(page.getByTestId('approval-filter-all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('approval-result-count')).toHaveText('显示 4 / 4 项');
+
+    await page.getByTestId('approval-sort').selectOption('expiry');
+    await expect.poll(order).toEqual([
+      'approval-e2e-search-beta',
+      'approval-e2e-search-alpha',
+      'approval-e2e-search-delta',
+      'approval-e2e-search-gamma',
+    ]);
+    await page.getByTestId('approval-sort').selectOption('newest');
+    await expect.poll(order).toEqual([
+      'approval-e2e-search-delta',
+      'approval-e2e-search-beta',
+      'approval-e2e-search-gamma',
+      'approval-e2e-search-alpha',
+    ]);
+    await page.getByTestId('approval-sort').selectOption('default');
+    await expect.poll(order).toEqual([
+      'approval-e2e-search-alpha',
+      'approval-e2e-search-beta',
+      'approval-e2e-search-gamma',
+      'approval-e2e-search-delta',
+    ]);
+  });
+
   test('工作台运行态提示：工作信号流中的运行中/排队信号在侧栏计数，终态不计入', async ({ page }) => {
     const baseSignal = {
       title: 'E2E 任务',

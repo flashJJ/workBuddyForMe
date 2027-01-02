@@ -1,6 +1,8 @@
 'use client';
 
-export type ApprovalSourceFilterValue = 'all' | 'tool' | 'flow' | 'desktop' | 'subagent';
+import type { ApprovalSourceFilterValue } from './approval-list-model';
+
+export type { ApprovalSourceFilterValue } from './approval-list-model';
 
 export interface ApprovalSourceFilterOption {
   id: ApprovalSourceFilterValue;
