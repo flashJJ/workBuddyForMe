@@ -546,6 +546,7 @@ test.describe('v2.7 工作信号与审批中心', () => {
     const links = list.getByRole('link');
     await expect(links).toHaveCount(2);
     await expect(links.nth(0)).toContainText('E2E 排队任务');
+    await expect(links.nth(0)).toContainText('任务');
     await expect(links.nth(0)).toHaveAttribute('href', '/tasks?run=e2e-queued');
     await expect(links.nth(1)).toContainText('E2E 运行任务');
     await expect(links.nth(1)).toContainText('1/3');
@@ -557,6 +558,7 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await expect(failedList).toBeVisible();
     const failedLink = failedList.getByTestId('sidebar-failed-item-task-e2e-failed');
     await expect(failedLink).toContainText('E2E 失败任务');
+    await expect(failedLink).toContainText('任务');
     await expect(failedLink).toContainText('模型超时');
     await expect(failedLink).toHaveAttribute('href', '/tasks?run=e2e-failed');
   });

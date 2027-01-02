@@ -1,17 +1,21 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import type { WorkSignal } from '@wbfm/shared';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { WORK_SOURCE_KEYS } from './work-source';
 
 /**
  * 工作台展开态的「正在运行」列表（2027-01-02）：
- * 最多展示 3 条，需输入优先、最近更新在前（由 deriveWorkOverview 排序）；含标题、步骤、进度与深链。
+ * 默认展示 3 条，需输入优先、最近更新在前；含来源徽标、标题、步骤、进度与深链；超出可展开全部/收起。
  * 移动端窄侧栏隐藏（仅保留运行数徽标）。
  */
 export function WorkbenchRunningList({ signals }: { signals: WorkSignal[] }) {
   const { t } = useI18n();
+  const [showAll, setShowAll] = React.useState(false);
+  const visible = showAll ? signals : signals.slice(0, 3);
   return (
     <section
       className="hidden pb-1 md:block"
@@ -22,7 +26,7 @@ export function WorkbenchRunningList({ signals }: { signals: WorkSignal[] }) {
         {t('nav.runningNow')}
       </p>
       <ul className="space-y-1">
-        {signals.slice(0, 3).map((signal) => (
+        {visible.map((signal) => (
           <li key={signal.key}>
             <Link
               href={signal.deepLink}
@@ -39,6 +43,9 @@ export function WorkbenchRunningList({ signals }: { signals: WorkSignal[] }) {
                     signal.attention === 'input' ? 'bg-warning' : 'bg-primary',
                   )}
                 />
+                <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] leading-none text-muted-foreground">
+                  {t(WORK_SOURCE_KEYS[signal.source])}
+                </span>
                 <span className="min-w-0 flex-1 truncate font-medium">{signal.title}</span>
                 {signal.attention === 'input' && (
                   <span className="shrink-0 rounded bg-warning-background px-1 py-0.5 text-[10px] font-medium leading-none text-warning">
@@ -61,9 +68,17 @@ export function WorkbenchRunningList({ signals }: { signals: WorkSignal[] }) {
         ))}
       </ul>
       {signals.length > 3 && (
-        <p className="px-2 pt-1 text-[10px] text-muted-foreground" data-testid="sidebar-running-more">
-          {t('nav.runningMore', { count: signals.length - 3 })}
-        </p>
+        <button
+          type="button"
+          onClick={() => setShowAll((prev) => !prev)}
+          aria-expanded={showAll}
+          data-testid="sidebar-running-toggle"
+          className="px-2 pt-1 text-[10px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline"
+        >
+          {showAll
+            ? t('nav.runningCollapse')
+            : t('nav.runningShowAll', { count: signals.length - 3 })}
+        </button>
       )}
     </section>
   );
