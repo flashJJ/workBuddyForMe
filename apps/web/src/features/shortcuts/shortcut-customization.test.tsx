@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/render';
 import {
   DEFAULT_SHORTCUT_BINDINGS,
   readShortcutBindings,
 } from '@/lib/shortcuts/shortcut-bindings';
-import { ShortcutsHost } from './use-shortcuts-host';
+import { ShortcutsHost, openShortcutsOverlay } from './use-shortcuts-host';
 
 describe('快捷键自定义（UX-06）', () => {
   beforeEach(() => {
@@ -117,5 +117,25 @@ describe('快捷键自定义（UX-06）', () => {
       expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + K'),
     );
     expect(readShortcutBindings(window.localStorage)).toEqual(DEFAULT_SHORTCUT_BINDINGS);
+  });
+
+  it('命令面板入口：openShortcutsOverlay({ edit: true }) 直达改键模式；关闭后快捷键重开回到查看模式', async () => {
+    renderWithProviders(<ShortcutsHost />);
+    act(() => openShortcutsOverlay({ edit: true }));
+    expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
+    // 直达编辑：每个可自定义动作直接出现「修改」录制按钮与说明，无需再点「自定义」
+    expect(screen.getByTestId('shortcuts-record-commandPalette')).toBeInTheDocument();
+    expect(screen.getByTestId('shortcuts-customize-note')).toBeInTheDocument();
+
+    // 用快捷键关闭浮层后重置改键请求
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    await waitFor(() =>
+      expect(screen.queryByTestId('shortcuts-overlay')).not.toBeInTheDocument(),
+    );
+
+    // 快捷键重开：回到查看模式（不再显示录制按钮）
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
+    expect(screen.queryByTestId('shortcuts-record-commandPalette')).not.toBeInTheDocument();
   });
 });

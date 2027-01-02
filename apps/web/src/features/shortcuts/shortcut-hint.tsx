@@ -52,7 +52,7 @@ export function ShortcutHint() {
       <button
         type="button"
         className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
-        onClick={openShortcutsOverlay}
+        onClick={() => openShortcutsOverlay()}
       >
         {t('shortcuts.hint.view')}
       </button>

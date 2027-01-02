@@ -63,7 +63,7 @@ function AboutQuickLinks() {
         type="button"
         variant="outline"
         size="sm"
-        onClick={openShortcutsOverlay}
+        onClick={() => openShortcutsOverlay()}
         data-testid="about-shortcuts"
       >
         {t('shortcuts.title')}

@@ -13,8 +13,15 @@ import { ShortcutsOverlay } from './shortcuts-overlay';
  */
 export const SHORTCUTS_OPEN_EVENT = 'shortcuts:open';
 
+/** 打开事件 detail：`edit: true` 时浮层直接进入改键模式（命令面板「自定义快捷键」使用） */
+export interface ShortcutsOpenDetail {
+  edit?: boolean;
+}
+
 export function ShortcutsHost() {
   const [open, setOpen] = React.useState(false);
+  // 递增令牌：每次带 edit:true 的打开都重新进入改键模式（含浮层已打开时的再次请求）
+  const [editRequest, setEditRequest] = React.useState(0);
   const bindings = useShortcutBindings();
 
   React.useEffect(() => {
@@ -24,7 +31,11 @@ export function ShortcutsHost() {
         setOpen((prev) => !prev);
       }
     };
-    const onOpenEvent = () => setOpen(true);
+    const onOpenEvent = (event: Event) => {
+      const detail = (event as CustomEvent<ShortcutsOpenDetail | undefined>).detail;
+      if (detail?.edit) setEditRequest((prev) => prev + 1);
+      setOpen(true);
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener(SHORTCUTS_OPEN_EVENT, onOpenEvent);
     return () => {
@@ -33,10 +44,19 @@ export function ShortcutsHost() {
     };
   }, [bindings]);
 
-  return <ShortcutsOverlay open={open} onOpenChange={setOpen} />;
+  // 关闭后清空改键请求，避免下次用快捷键打开时仍停留在编辑模式
+  React.useEffect(() => {
+    if (!open) setEditRequest(0);
+  }, [open]);
+
+  return <ShortcutsOverlay open={open} onOpenChange={setOpen} editRequest={editRequest} />;
 }
 
-/** 非容器组件（About 面板按钮等）命令式打开快捷键浮层 */
-export function openShortcutsOverlay(): void {
-  window.dispatchEvent(new CustomEvent(SHORTCUTS_OPEN_EVENT));
+/**
+ * 非容器组件（About 面板按钮、命令面板等）命令式打开快捷键浮层。
+ * 传 `{ edit: true }` 直接进入改键模式。
+ */
+export function openShortcutsOverlay(options: { edit?: boolean } = {}): void {
+  const detail: ShortcutsOpenDetail = { edit: Boolean(options.edit) };
+  window.dispatchEvent(new CustomEvent<ShortcutsOpenDetail>(SHORTCUTS_OPEN_EVENT, { detail }));
 }

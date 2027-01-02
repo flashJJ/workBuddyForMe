@@ -22,6 +22,14 @@ export function createHelpCommands(input: {
       action: () => openShortcutsOverlay(),
     },
     {
+      id: 'help:shortcuts-customize',
+      label: t(`${ck}.shortcutsCustomize.label`),
+      description: t(`${ck}.shortcutsCustomize.description`),
+      group: 'help',
+      keywords: ['shortcut', 'customize', '快捷键', '自定义', '改键', 'rebind'],
+      action: () => openShortcutsOverlay({ edit: true }),
+    },
+    {
       id: 'help:search',
       label: t(`${ck}.globalSearch.label`),
       description: t(`${ck}.globalSearch.description`),

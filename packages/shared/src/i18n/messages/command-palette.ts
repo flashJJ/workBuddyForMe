@@ -18,6 +18,10 @@ export const zhCommandPalette = {
   },
   commands: {
     shortcuts: { label: '查看快捷键', description: '打开快捷键清单（Ctrl + /）' },
+    shortcutsCustomize: {
+      label: '自定义快捷键',
+      description: '打开快捷键浮层并直接进入改键模式',
+    },
     globalSearch: { label: '全局检索', description: '搜索会话、任务、流程、会议与知识文档' },
     usageVoice: { label: '会话朗读', description: '到「设置 → 语音」开启朗读与输入模式' },
     usageAt: { label: '使用 @ 引用', description: '在对话输入框输入 @ 选择助手或引用' },
@@ -74,6 +78,10 @@ export const enCommandPalette = {
   },
   commands: {
     shortcuts: { label: 'Show shortcuts', description: 'Open the shortcut list (Ctrl + /)' },
+    shortcutsCustomize: {
+      label: 'Customize shortcuts',
+      description: 'Open the shortcut list in edit mode to rebind keys',
+    },
     globalSearch: {
       label: 'Global search',
       description: 'Search chats, tasks, flows, meetings and documents',

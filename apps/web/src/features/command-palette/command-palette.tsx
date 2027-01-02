@@ -59,6 +59,9 @@ export function CommandPalette({ open, onOpenChange, navigate }: CommandPaletteP
       recordRecentCommand(cmd.id);
       setRecent(readRecentCommands());
       void cmd.action({ navigate, close, conversationId: null });
+      // 执行后统一关闭面板：避免「查看快捷键 / 全局检索 / 导出会话 / 桌宠」等命令
+      // 的浮层或新窗口被仍在 z-70 的命令面板压住（浮层 z-51），也避免面板滞留。
+      close();
     },
     [navigate, close],
   );

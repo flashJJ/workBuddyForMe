@@ -7,6 +7,8 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { formatBindingHint } from '@/lib/shortcuts/shortcut-bindings';
 import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 import { matchesShortcutAction } from '@/lib/shortcuts/window-shortcuts';
+import { GLOBAL_SEARCH_EVENT } from '@/features/global-search';
+import { SHORTCUTS_OPEN_EVENT } from '@/features/shortcuts';
 import { CommandPalette } from './command-palette';
 
 /**
@@ -58,11 +60,31 @@ export function CommandPaletteHost() {
       if (matchesShortcutAction(e, 'commandPalette', bindings)) {
         e.preventDefault();
         setOpen((prev) => !prev);
+        return;
+      }
+      // 面板打开时按「全局检索 / 快捷键浮层」快捷键：先收起面板，让 z-51 的浮层真正可见。
+      if (
+        matchesShortcutAction(e, 'shortcutsOverlay', bindings) ||
+        matchesShortcutAction(e, 'globalSearch', bindings)
+      ) {
+        setOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [bindings]);
+
+  // 快捷键浮层 / 全局检索打开时收起面板：两者均为 z-51，低于命令面板 z-70，
+  // 不收起会“打开但看不见”（面板内命令执行已由 CommandPalette.run 统一关闭）。
+  React.useEffect(() => {
+    const closeForOtherOverlay = () => setOpen(false);
+    window.addEventListener(SHORTCUTS_OPEN_EVENT, closeForOtherOverlay);
+    window.addEventListener(GLOBAL_SEARCH_EVENT, closeForOtherOverlay);
+    return () => {
+      window.removeEventListener(SHORTCUTS_OPEN_EVENT, closeForOtherOverlay);
+      window.removeEventListener(GLOBAL_SEARCH_EVENT, closeForOtherOverlay);
+    };
+  }, []);
 
   return <CommandPalette open={open} onOpenChange={setOpen} navigate={navigate} />;
 }

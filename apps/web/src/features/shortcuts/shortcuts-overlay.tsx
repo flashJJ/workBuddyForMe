@@ -24,6 +24,8 @@ import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 打开请求令牌：大于 0 且浮层打开时进入改键模式（命令面板「自定义快捷键」） */
+  editRequest?: number;
 }
 
 const ACTION_LABEL_KEYS: Record<ShortcutActionId, MessageKey> = {
@@ -56,7 +58,7 @@ const kbdClass = 'rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]';
  * （localStorage 持久化，冲突/非法键拒绝，可恢复默认）。
  * 对话/命令面板/舞台快捷键与急停（Ctrl+Alt+Esc）保持固定；急停为唯一系统级全局热键。
  */
-export function ShortcutsOverlay({ open, onOpenChange }: Props) {
+export function ShortcutsOverlay({ open, onOpenChange, editRequest = 0 }: Props) {
   const { t } = useI18n();
   const bindings = useShortcutBindings();
   const [emergencyUnavailable, setEmergencyUnavailable] = React.useState(false);
@@ -89,6 +91,11 @@ export function ShortcutsOverlay({ open, onOpenChange }: Props) {
     setRecording(null);
     setError(null);
   }, [open]);
+
+  // 外部请求「自定义快捷键」：每次请求令牌变化都进入编辑模式
+  React.useEffect(() => {
+    if (open && editRequest > 0) setEditing(true);
+  }, [open, editRequest]);
 
   // 录制新键位：捕获阶段拦截键盘事件，避免触发命令面板/旧快捷键或关闭对话框
   React.useEffect(() => {

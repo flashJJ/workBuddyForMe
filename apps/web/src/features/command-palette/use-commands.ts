@@ -12,6 +12,8 @@ import {
   ClipboardList,
   Workflow,
   FileText,
+  Keyboard,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import type { Command } from '@wbfm/shared/command';
@@ -181,6 +183,8 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   'flow:new': Workflow,
   'assistant:new': Bot,
   'card:new': FileText,
+  'help:shortcuts': Keyboard,
+  'help:shortcuts-customize': SlidersHorizontal,
   'conv:new': MessageSquarePlus,
   'conv:search': Search,
   'conv:export': Download,

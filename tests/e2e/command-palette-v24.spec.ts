@@ -56,4 +56,48 @@ test.describe('v2.4 命令面板覆盖与新建深链接', () => {
     await waitForHydrated(page);
     await expect(page.getByRole('heading', { name: '新建角色卡' })).toBeVisible();
   });
+
+  test('命令面板「自定义快捷键」直达改键模式，面板自动关闭', async ({ page }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-input')).toBeVisible();
+    await page.getByTestId('command-input').fill('自定义快捷键');
+    await expect(page.getByTestId('command-item-help:shortcuts-customize')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    // 直达改键模式：录制按钮直接可见；命令面板已关闭（不再以 z-70 压住 z-51 浮层）
+    await expect(page.getByTestId('shortcuts-record-commandPalette')).toBeVisible();
+    await expect(page.getByTestId('command-input')).toHaveCount(0);
+  });
+
+  test('命令面板「查看快捷键」打开浮层并关闭面板', async ({ page }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('command-input').fill('查看快捷键');
+    await expect(page.getByTestId('command-item-help:shortcuts')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    await expect(page.getByTestId('shortcuts-record-commandPalette')).toHaveCount(0);
+    await expect(page.getByTestId('command-input')).toHaveCount(0);
+  });
+
+  test('面板打开时按全局检索 / 快捷键浮层快捷键：先收起面板，浮层可见', async ({ page }) => {
+    await page.goto('/chat');
+    await waitForHydrated(page);
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-input')).toBeVisible();
+    await page.keyboard.press('Control+Shift+F');
+    await expect(page.getByTestId('global-search-dialog')).toBeVisible();
+    await expect(page.getByTestId('command-input')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('global-search-dialog')).toBeHidden();
+
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-input')).toBeVisible();
+    await page.keyboard.press('Control+/');
+    await expect(page.getByTestId('shortcuts-overlay')).toBeVisible();
+    await expect(page.getByTestId('command-input')).toHaveCount(0);
+  });
 });

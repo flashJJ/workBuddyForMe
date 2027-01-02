@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+# 并发与 CI quality job 共用 heavy-playwright-<ref>（工作流级）：整个视觉 run 作为一个排队单元，
+# 等 CI 重型 Playwright 结束后再启动，避免手工视觉与 CI 重叠。
+# 注意不能放在 job 级矩阵上：同一 group 只保留「1 running + 1 pending」，两个平台 job 会互相
+# 取消（2027-01-02 实测 windows job 在启动瞬间被 cancelled）。工作流级排队后两个平台并行跑在
+# 各自 runner 上；重复手工触发时，pending 的旧 run 会被新 run 替换。
 concurrency:
-  group: visual-${{ github.ref }}
-  cancel-in-progress: true
+  group: heavy-playwright-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   visual:
@@ -22,10 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-    # P1 CI load: manual visual must not overlap with CI/Nightly Playwright.
-    concurrency:
-      group: heavy-playwright-${{ github.ref }}
-      cancel-in-progress: false
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
